@@ -1,0 +1,352 @@
+subject: GitChangeTreeService
+module: ./git-change-tree-service.ts
+subjectType: class
+constructor:
+  terms:
+    - params: []
+      result: {}
+methods:
+  buildRows:
+    terms:
+      # Zero: no changes yields no rows
+      - constructorParams: []
+        params:
+          - changes: []
+            expandedPaths: {}
+        result: []
+      # One: a single root file is a leaf row at depth 0
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: null
+                path: README.md
+                type: changed
+            expandedPaths: {}
+        result:
+          - change:
+              origPath: null
+              path: README.md
+              type: changed
+            depth: 0
+            isDir: false
+            isExpanded: false
+            name: README.md
+            path: README.md
+            rowKey: 'file:README.md'
+      # Many: collapsed folders show only their own row, folders sort before files, names sort naturally
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: null
+                path: docs/guide.md
+                type: changed
+              - origPath: null
+                path: src/file10.ts
+                type: changed
+              - origPath: null
+                path: src/file2.ts
+                type: changed
+              - origPath: null
+                path: README.md
+                type: changed
+              - origPath: null
+                path: notes/
+                type: untracked
+            expandedPaths: {}
+        result:
+          - change: null
+            depth: 0
+            isDir: true
+            isExpanded: false
+            name: docs
+            path: docs
+            rowKey: 'dir:docs'
+          - change: null
+            depth: 0
+            isDir: true
+            isExpanded: false
+            name: src
+            path: src
+            rowKey: 'dir:src'
+          - change:
+              origPath: null
+              path: notes/
+              type: untracked
+            depth: 0
+            isDir: false
+            isExpanded: false
+            name: notes/
+            path: notes
+            rowKey: 'file:notes'
+          - change:
+              origPath: null
+              path: README.md
+              type: changed
+            depth: 0
+            isDir: false
+            isExpanded: false
+            name: README.md
+            path: README.md
+            rowKey: 'file:README.md'
+      # Many: expanded folders list their children one depth deeper
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: null
+                path: src/file10.ts
+                type: changed
+              - origPath: null
+                path: src/ui/c.ts
+                type: changed
+              - origPath: null
+                path: src/ui/b.ts
+                type: changed
+              - origPath: null
+                path: src/file2.ts
+                type: changed
+            expandedPaths:
+              src: true
+              src/ui: true
+        result:
+          - change: null
+            depth: 0
+            isDir: true
+            isExpanded: true
+            name: src
+            path: src
+            rowKey: 'dir:src'
+          - change: null
+            depth: 1
+            isDir: true
+            isExpanded: true
+            name: ui
+            path: src/ui
+            rowKey: 'dir:src/ui'
+          - change:
+              origPath: null
+              path: src/ui/b.ts
+              type: changed
+            depth: 2
+            isDir: false
+            isExpanded: false
+            name: b.ts
+            path: src/ui/b.ts
+            rowKey: 'file:src/ui/b.ts'
+          - change:
+              origPath: null
+              path: src/ui/c.ts
+              type: changed
+            depth: 2
+            isDir: false
+            isExpanded: false
+            name: c.ts
+            path: src/ui/c.ts
+            rowKey: 'file:src/ui/c.ts'
+          - change:
+              origPath: null
+              path: src/file2.ts
+              type: changed
+            depth: 1
+            isDir: false
+            isExpanded: false
+            name: file2.ts
+            path: src/file2.ts
+            rowKey: 'file:src/file2.ts'
+          - change:
+              origPath: null
+              path: src/file10.ts
+              type: changed
+            depth: 1
+            isDir: false
+            isExpanded: false
+            name: file10.ts
+            path: src/file10.ts
+            rowKey: 'file:src/file10.ts'
+      # Many: a nested folder stays collapsed when only its parent is expanded
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: null
+                path: src/file10.ts
+                type: changed
+              - origPath: null
+                path: src/ui/c.ts
+                type: changed
+              - origPath: null
+                path: src/file2.ts
+                type: changed
+            expandedPaths:
+              src: true
+        result:
+          - change: null
+            depth: 0
+            isDir: true
+            isExpanded: true
+            name: src
+            path: src
+            rowKey: 'dir:src'
+          - change: null
+            depth: 1
+            isDir: true
+            isExpanded: false
+            name: ui
+            path: src/ui
+            rowKey: 'dir:src/ui'
+          - change:
+              origPath: null
+              path: src/file2.ts
+              type: changed
+            depth: 1
+            isDir: false
+            isExpanded: false
+            name: file2.ts
+            path: src/file2.ts
+            rowKey: 'file:src/file2.ts'
+          - change:
+              origPath: null
+              path: src/file10.ts
+              type: changed
+            depth: 1
+            isDir: false
+            isExpanded: false
+            name: file10.ts
+            path: src/file10.ts
+            rowKey: 'file:src/file10.ts'
+      # One: a rename inside one folder shows both file names
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: src/old.ts
+                path: src/new.ts
+                type: renamed
+            expandedPaths:
+              src: true
+        result:
+          - change: null
+            depth: 0
+            isDir: true
+            isExpanded: true
+            name: src
+            path: src
+            rowKey: 'dir:src'
+          - change:
+              origPath: src/old.ts
+              path: src/new.ts
+              type: renamed
+            depth: 1
+            isDir: false
+            isExpanded: false
+            name: 'old.ts → new.ts'
+            path: src/new.ts
+            rowKey: 'file:src/new.ts'
+      # One: a rename across folders shows both full paths and sits under the new path only
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: lib/old.ts
+                path: src/new.ts
+                type: renamed
+            expandedPaths:
+              src: true
+        result:
+          - change: null
+            depth: 0
+            isDir: true
+            isExpanded: true
+            name: src
+            path: src
+            rowKey: 'dir:src'
+          - change:
+              origPath: lib/old.ts
+              path: src/new.ts
+              type: renamed
+            depth: 1
+            isDir: false
+            isExpanded: false
+            name: 'lib/old.ts → src/new.ts'
+            path: src/new.ts
+            rowKey: 'file:src/new.ts'
+      # Oops: a leading slash is tolerated and an empty path is dropped
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: null
+                path: /src/a.ts
+                type: changed
+              - origPath: null
+                path: ''
+                type: changed
+            expandedPaths: {}
+        result:
+          - change: null
+            depth: 0
+            isDir: true
+            isExpanded: false
+            name: src
+            path: src
+            rowKey: 'dir:src'
+      # Oops: a file and a folder sharing a path get distinct row keys
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: null
+                path: a
+                type: changed
+              - origPath: null
+                path: a/b.ts
+                type: untracked
+            expandedPaths:
+              a: true
+        result:
+          - change: null
+            depth: 0
+            isDir: true
+            isExpanded: true
+            name: a
+            path: a
+            rowKey: 'dir:a'
+          - change:
+              origPath: null
+              path: a/b.ts
+              type: untracked
+            depth: 1
+            isDir: false
+            isExpanded: false
+            name: b.ts
+            path: a/b.ts
+            rowKey: 'file:a/b.ts'
+          - change:
+              origPath: null
+              path: a
+              type: changed
+            depth: 0
+            isDir: false
+            isExpanded: false
+            name: a
+            path: a
+            rowKey: 'file:a'
+  toDirPaths:
+    terms:
+      # Zero: a root level entry has no parent folders
+      - constructorParams: []
+        params:
+          - path: README.md
+        result: []
+      # Many: every ancestor folder, outermost first
+      - constructorParams: []
+        params:
+          - path: src/ui/b.ts
+        result:
+          - src
+          - src/ui
+      # Oops: a leading slash must not produce an empty folder path
+      - constructorParams: []
+        params:
+          - path: /src/a.ts
+        result:
+          - src
+      # Oops: an untracked folder reported with a trailing slash is a leaf
+      - constructorParams: []
+        params:
+          - path: notes/
+        result: []

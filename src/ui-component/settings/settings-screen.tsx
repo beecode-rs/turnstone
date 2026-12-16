@@ -6,6 +6,7 @@ import { KeyboardAvoidingScrollView } from '#src/ui-component/keyboard-avoiding-
 import { ScrollableTabBar, type ScrollableTabBarTab } from '#src/ui-component/scrollable-tab-bar'
 import { FileNestingSettingsTab } from '#src/ui-component/settings/file-nesting-settings-tab'
 import { FileViewSettingsTab } from '#src/ui-component/settings/file-view-settings-tab'
+import { GitViewSettingsTab } from '#src/ui-component/settings/git-view-settings-tab'
 import { SearchSettingsTab } from '#src/ui-component/settings/search-settings-tab'
 import { SecuritySettingsTab } from '#src/ui-component/settings/security-settings-tab'
 import { SshKeySettingsTab } from '#src/ui-component/settings/ssh-key-settings-tab'
@@ -19,6 +20,7 @@ const SETTINGS_TABS: readonly ScrollableTabBarTab<SettingsTabKeyMapper>[] = [
   { key: SettingsTabKeyMapper.SSH_KEY, label: 'SSH Key' },
   { key: SettingsTabKeyMapper.FILE_VIEW, label: 'File View' },
   { key: SettingsTabKeyMapper.TREE_VIEW, label: 'Tree View' },
+  { key: SettingsTabKeyMapper.GIT_VIEW, label: 'Git View' },
   { key: SettingsTabKeyMapper.FILE_NESTING, label: 'File Nesting' },
   { key: SettingsTabKeyMapper.SEARCH, label: 'Search' },
 ]
@@ -30,6 +32,9 @@ const renderActiveTab = (tabKey: SettingsTabKeyMapper): JSX.Element => {
     }
     case SettingsTabKeyMapper.FILE_VIEW: {
       return <FileViewSettingsTab />
+    }
+    case SettingsTabKeyMapper.GIT_VIEW: {
+      return <GitViewSettingsTab />
     }
     case SettingsTabKeyMapper.SEARCH: {
       return <SearchSettingsTab />

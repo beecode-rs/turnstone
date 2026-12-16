@@ -52,6 +52,32 @@ methods:
           - changes: []
             repoRoot: /Users/dev/turnstone
         result: {}
+  isUntrackedFolder:
+    terms:
+      # git lists an untracked folder as one entry with a trailing slash
+      - params:
+          - change:
+              path: notes/
+              type: untracked
+        result: true
+      # a single untracked file is not a folder
+      - params:
+          - change:
+              path: notes/todo.md
+              type: untracked
+        result: false
+      # Oops: an untracked path without the trailing slash is a file
+      - params:
+          - change:
+              path: notes
+              type: untracked
+        result: false
+      # Oops: only untracked entries can be folders
+      - params:
+          - change:
+              path: notes/
+              type: changed
+        result: false
   toRepoRelativePath:
     terms:
       # absolute path inside the repo becomes repo-relative without a leading slash

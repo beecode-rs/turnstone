@@ -1,10 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { type JSX, useRef, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { type MD3Theme, Menu } from 'react-native-paper'
+import { Menu } from 'react-native-paper'
 
 import { type GitTreeStatusKindMapper } from '#src/business/enum/git-tree-status-kind-mapper-enum'
-import { ThemeStyleMapper } from '#src/business/enum/theme-style-mapper-enum'
 import { ThemedColorMapper } from '#src/business/enum/themed-color-mapper-enum'
 import { type TreeRowItem } from '#src/business/model/tree-browser'
 import { effectiveThemeUtil } from '#src/ui-component/theme/effective-theme'
@@ -15,14 +14,6 @@ import { TREE_DENSITY_METRICS } from '#src/ui-component/tree/tree-density-metric
 import { fileIconUtil } from '#src/util/file-icon-util'
 
 const DOUBLE_PRESS_MS = 300
-
-const resolveIconMonoColor = (params: { md3Theme: MD3Theme; style: ThemeStyleMapper }): string | undefined => {
-  if (params.style !== ThemeStyleMapper.EINK) {
-    return undefined
-  }
-
-  return params.md3Theme.colors.onSurface
-}
 
 interface TreeRowProps {
   gitStatus?: GitTreeStatusKindMapper
@@ -99,7 +90,7 @@ export const TreeRow = (props: TreeRowProps): JSX.Element => {
           isExpanded: props.row.isExpanded,
           name: props.row.entry.name,
         })}
-        monoColor={resolveIconMonoColor({ md3Theme, style: preference.style })}
+        monoColor={effectiveThemeUtil.resolveIconMonoColor({ md3Theme, style: preference.style })}
         size={metrics.entryIconSize}
         style={styles.entryIcon}
       />

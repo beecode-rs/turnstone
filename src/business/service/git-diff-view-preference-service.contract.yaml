@@ -1,0 +1,38 @@
+subject: GitDiffViewPreferenceService
+module: ./git-diff-view-preference-service.ts
+subjectType: class
+constructor:
+  terms:
+    - params: []
+      result: {}
+methods:
+  parsePreference:
+    terms:
+      # Zero: nothing stored yet falls back to the tree view
+      - constructorParams: []
+        params:
+          - value: null
+        result: tree
+      # One: each stored value round-trips
+      - constructorParams: []
+        params:
+          - value: tree
+        result: tree
+      - constructorParams: []
+        params:
+          - value: list
+        result: list
+      # Oops: unknown and empty values fall back to the tree view
+      - constructorParams: []
+        params:
+          - value: cards
+        result: tree
+      - constructorParams: []
+        params:
+          - value: ''
+        result: tree
+      # Oops: values are matched case-sensitively, like the persisted enum values
+      - constructorParams: []
+        params:
+          - value: List
+        result: tree

@@ -3,6 +3,7 @@ import { type MD3Theme } from 'react-native-paper'
 
 import { EffectiveThemeMapper } from '#src/business/enum/effective-theme-mapper-enum'
 import { EffectiveThemeSchemeMapper } from '#src/business/enum/effective-theme-scheme-mapper-enum'
+import { ThemeStyleMapper } from '#src/business/enum/theme-style-mapper-enum'
 import { ThemedColorMapper } from '#src/business/enum/themed-color-mapper-enum'
 import { EinkTheme } from '#src/ui-component/theme/eink-theme'
 import { PaperTheme } from '#src/ui-component/theme/paper-theme'
@@ -52,6 +53,14 @@ const TREE_STATUS_COLORS: Record<EffectiveThemeMapper, TreeStatusColors> = {
 export const effectiveThemeUtil = {
   resolveDiffColors(params: { theme: EffectiveThemeMapper }): DiffColors {
     return DIFF_COLORS[params.theme]
+  },
+
+  resolveIconMonoColor(params: { md3Theme: MD3Theme; style: ThemeStyleMapper }): string | undefined {
+    if (params.style !== ThemeStyleMapper.EINK) {
+      return undefined
+    }
+
+    return params.md3Theme.colors.onSurface
   },
 
   resolveMd3Theme(params: { theme: EffectiveThemeMapper }): MD3Theme {

@@ -30,6 +30,11 @@ const gitTreeStatusUtil = {
       }
     }
   },
+  isUntrackedFolder(params: { change: GitTreeStatusChange }): boolean {
+    const { change } = params
+
+    return change.type === GitStatusChangeTypeMapper.UNTRACKED && change.path.endsWith('/')
+  },
   toAbsoluteTreePath(params: { path: string; repoRoot: string }): string {
     const { path, repoRoot } = params
     const trimmedRoot = repoRoot.replace(/\/+$/, '')

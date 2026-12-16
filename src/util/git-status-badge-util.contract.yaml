@@ -1,0 +1,84 @@
+subject: gitStatusBadgeUtil
+module: ./git-status-badge-util.ts
+subjectType: function
+methods:
+  toBadgeText:
+    terms:
+      # One: an index-only change shows its index status letter
+      - params:
+          - change:
+              indexStatus: M
+              origPath: null
+              path: src/a.ts
+              type: changed
+              worktreeStatus: null
+        result: M
+      # One: a worktree-only change shows its worktree status letter without the padding space
+      - params:
+          - change:
+              indexStatus: null
+              origPath: null
+              path: src/a.ts
+              type: changed
+              worktreeStatus: M
+        result: M
+      # Many: a change in both index and worktree shows both letters
+      - params:
+          - change:
+              indexStatus: M
+              origPath: null
+              path: src/a.ts
+              type: changed
+              worktreeStatus: M
+        result: MM
+      # Zero: a changed entry without status letters shows an empty badge
+      - params:
+          - change:
+              indexStatus: null
+              origPath: null
+              path: src/a.ts
+              type: changed
+              worktreeStatus: null
+        result: ''
+      # One: each change kind has its own fixed letter
+      - params:
+          - change:
+              indexStatus: null
+              origPath: null
+              path: build/out.js
+              type: ignored
+              worktreeStatus: null
+        result: '!'
+      - params:
+          - change:
+              indexStatus: null
+              origPath: null
+              path: src/new.ts
+              type: renamed
+              worktreeStatus: null
+        result: R
+      - params:
+          - change:
+              indexStatus: null
+              origPath: null
+              path: src/conflict.ts
+              type: unmerged
+              worktreeStatus: null
+        result: U
+      - params:
+          - change:
+              indexStatus: null
+              origPath: null
+              path: notes/todo.md
+              type: untracked
+              worktreeStatus: null
+        result: '?'
+      # Oops: an unknown change kind is rejected instead of shown blank
+      - params:
+          - change:
+              indexStatus: null
+              origPath: null
+              path: src/a.ts
+              type: unknown
+              worktreeStatus: null
+        error: Unsupported change type
