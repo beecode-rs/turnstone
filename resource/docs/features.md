@@ -49,6 +49,8 @@ The detail behind the [README feature list](../../README.md#features).
 <img src="../screenshots/git-diff-view.png" height="480" alt="Git diff view" />
 
 - Status and diffs of the remote working tree, with a branch bar and diff options.
+- Changes are listed as a collapsible tree of folders and files that follows the tree density setting; tapping a file opens its diff in a full screen, with a split or unified layout toggle in the top bar and pull to refresh in both the list and the diff.
+- The Git View settings tab picks the diff view: Tree (default) or List, the flat list that expands each diff inline.
 
 ## Watching
 

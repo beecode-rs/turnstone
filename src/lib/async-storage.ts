@@ -8,6 +8,7 @@ import { type FabOpacityPreferenceStorage } from '#src/business/model/fab-opacit
 import { type FileNestingPreferenceStorage } from '#src/business/model/file-nesting-preference'
 import { type FontSizePreferenceStorage } from '#src/business/model/font-size-preference'
 import { type FooterPreferenceStorage } from '#src/business/model/footer-preference'
+import { type GitDiffViewPreferenceStorage } from '#src/business/model/git-diff-view-preference'
 import { type IgnoredFilesPreferenceStorage } from '#src/business/model/ignored-files-preference'
 import { type LineNumbersPreferenceStorage } from '#src/business/model/line-numbers-preference'
 import { type PlantumlServerPreferenceStorage } from '#src/business/model/plantuml-server-preference'
@@ -125,6 +126,17 @@ export const footerPreferenceStorage: FooterPreferenceStorage = {
     const { value } = params
 
     return AsyncStorage.setItem(constant.preferenceStorageKey.footer, value)
+  },
+}
+
+export const gitDiffViewPreferenceStorage: GitDiffViewPreferenceStorage = {
+  readPreference: () => {
+    return AsyncStorage.getItem(constant.preferenceStorageKey.gitDiffView)
+  },
+  writePreference: (params) => {
+    const { value } = params
+
+    return AsyncStorage.setItem(constant.preferenceStorageKey.gitDiffView, value)
   },
 }
 

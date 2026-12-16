@@ -98,6 +98,7 @@ Done:
 - [x] Clickable local links in rendered Markdown that open the file in the file view
 - [x] Cloning a server opens a prepopulated add form to save or cancel, instead of copying the entry
 - [x] Biometric lock at app startup (fingerprint / face unlock; off by default, configurable in Settings → Security)
+- [x] Git diff view setting (tree with full-screen split or unified diffs, or inline list; default tree)
 
 ## Download & install
 

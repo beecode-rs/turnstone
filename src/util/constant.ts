@@ -153,6 +153,7 @@ export const constant = {
     fileNesting: 'file-nesting-preference',
     fontSize: 'font-size-preference',
     footer: 'footer-preference',
+    gitDiffView: 'git-diff-view-preference',
     ignoredFiles: 'ignored-files-preference',
     lineNumbers: 'line-numbers-preference',
     searchIgnoredFiles: 'search-ignored-files-preference',

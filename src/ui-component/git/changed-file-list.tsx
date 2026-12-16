@@ -3,34 +3,11 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
 import { ActivityIndicator, Badge } from 'react-native-paper'
 
 import { type GitDiffLayoutMapper } from '#src/business/enum/git-diff-layout-mapper-enum'
-import { GitStatusChangeTypeMapper } from '#src/business/enum/git-status-change-type-mapper-enum'
 import { type GitScreenRow } from '#src/business/model/git-screen'
 import { type GitStatusChange } from '#src/business/model/git-status'
 import { DiffView } from '#src/ui-component/git/diff-view'
 import { useThemePreference } from '#src/ui-component/theme/theme-context'
-
-const toTypeBadge = (change: GitStatusChange): string => {
-  switch (change.type) {
-    case GitStatusChangeTypeMapper.CHANGED: {
-      return `${change.indexStatus ?? ''}${change.worktreeStatus ?? ''}`.trim()
-    }
-    case GitStatusChangeTypeMapper.IGNORED: {
-      return '!'
-    }
-    case GitStatusChangeTypeMapper.RENAMED: {
-      return 'R'
-    }
-    case GitStatusChangeTypeMapper.UNMERGED: {
-      return 'U'
-    }
-    case GitStatusChangeTypeMapper.UNTRACKED: {
-      return '?'
-    }
-    default: {
-      throw new Error('Unsupported change type')
-    }
-  }
-}
+import { gitStatusBadgeUtil } from '#src/util/git-status-badge-util'
 
 const toRowPath = (change: GitStatusChange): string => {
   if (change.origPath !== null) {
@@ -81,7 +58,7 @@ export const ChangedFileList = (props: ChangedFileListProps): JSX.Element => {
           <Badge
             style={[styles.rowType, { backgroundColor: md3Theme.colors.primary, color: md3Theme.colors.onPrimary }]}
           >
-            {toTypeBadge(row.change)}
+            {gitStatusBadgeUtil.toBadgeText({ change: row.change })}
           </Badge>
           <Text numberOfLines={1} style={[styles.rowPath, { color: colors.text }]}>
             {toRowPath(row.change)}

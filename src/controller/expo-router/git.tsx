@@ -1,19 +1,17 @@
-import { router, useLocalSearchParams } from 'expo-router'
-import { type JSX, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native'
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router'
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, Alert, BackHandler, StyleSheet, Text, View } from 'react-native'
 
 import { GitDiffLayoutMapper } from '#src/business/enum/git-diff-layout-mapper-enum'
 import { GitDiffModeMapper } from '#src/business/enum/git-diff-mode-mapper-enum'
 import { GitDiffScopeMapper } from '#src/business/enum/git-diff-scope-mapper-enum'
-import { GitStatusChangeTypeMapper } from '#src/business/enum/git-status-change-type-mapper-enum'
-import { FileCapReachedError, type FileOpenResult } from '#src/business/model/file-content'
+import { GitDiffViewMapper } from '#src/business/enum/git-diff-view-mapper-enum'
+import { type GitChangeTreeRow } from '#src/business/model/git-change-tree'
 import { type GitDiffFilePatch } from '#src/business/model/git-diff'
 import { type GitScreenRow } from '#src/business/model/git-screen'
-import { type GitStatus } from '#src/business/model/git-status'
-import { type SshTransport } from '#src/business/model/ssh-transport'
-import { FileReadService } from '#src/business/service/file-read-service'
+import { type GitStatus, type GitStatusChange } from '#src/business/model/git-status'
+import { GitChangeTreeService } from '#src/business/service/git-change-tree-service'
 import { GitDetectService } from '#src/business/service/git-detect-service'
-import { GitDiffService } from '#src/business/service/git-diff-service'
 import { GitStatusService } from '#src/business/service/git-status-service'
 import { RemoteExecService } from '#src/business/service/remote-exec-service'
 import { gitScreenUseCase } from '#src/business/use-case/git-screen-use-case'
@@ -24,11 +22,13 @@ import { CollapsibleTopBar } from '#src/ui-component/collapsible-top-bar'
 import { CutoutSafeArea } from '#src/ui-component/cutout-safe-area'
 import { BranchHeader } from '#src/ui-component/git/branch-header'
 import { ChangedFileList } from '#src/ui-component/git/changed-file-list'
+import { ChangedFileTree } from '#src/ui-component/git/changed-file-tree'
+import { DiffScreen } from '#src/ui-component/git/diff-screen'
+import { useDiffView } from '#src/ui-component/git/diff-view-context'
 import { useOpenScreens } from '#src/ui-component/open-screens/open-screens-context'
 import { useThemePreference } from '#src/ui-component/theme/theme-context'
 import { type TopBarSelectOption } from '#src/ui-component/top-bar-select'
-import { gitDiffParseUtil } from '#src/util/git-diff-parse-util'
-import { remotePathUtil } from '#src/util/remote-path-util'
+import { treeExpansionUtil } from '#src/util/tree-expansion-util'
 
 const toDiffModeLabel = (mode: GitDiffModeMapper): string => {
   switch (mode) {
@@ -93,61 +93,58 @@ const DIFF_SCOPE_OPTIONS: TopBarSelectOption[] = [GitDiffScopeMapper.CHANGES, Gi
   return { label: toDiffScopeLabel(scope), value: scope }
 })
 
+const gitChangeTreeService = new GitChangeTreeService()
 const remoteExec = new RemoteExecService()
 
-const fileReadService = new FileReadService()
 const gitDetectService = new GitDetectService({ remoteExec })
-const gitDiffService = new GitDiffService({ remoteExec })
 const gitStatusService = new GitStatusService({ remoteExec })
-
-interface UntrackedContent {
-  isBinary: boolean
-  isTruncated: boolean
-  text: string
-}
-
-const accumulateUntrackedContent = (params: {
-  openResult: FileOpenResult
-  text: string
-  transport: SshTransport
-}): Promise<UntrackedContent> => {
-  const { openResult, text, transport } = params
-  const content = openResult.content
-  if (content.isBinary) {
-    return Promise.resolve({ isBinary: true, isTruncated: false, text: '' })
-  }
-  const nextText = `${text}${content.text}`
-  if (openResult.state === null || content.isCapReached) {
-    return Promise.resolve({ isBinary: false, isTruncated: content.hasMore, text: nextText })
-  }
-
-  return fileReadService
-    .loadMore({ state: openResult.state, transport })
-    .then((nextResult) => {
-      return accumulateUntrackedContent({
-        openResult: nextResult,
-        text: nextText,
-        transport,
-      })
-    })
-    .catch((error: unknown) => {
-      if (error instanceof FileCapReachedError) {
-        return { isBinary: false, isTruncated: true, text: nextText }
-      }
-
-      throw error
-    })
-}
 
 type GitRepoState = { status: 'loading' } | { status: 'not-repo' } | { repoRoot: string; status: 'ready' }
 
+const resolveActiveChange = (params: {
+  activeDiffPath: string | null
+  status: GitStatus | null
+}): GitStatusChange | null => {
+  if (params.activeDiffPath === null || params.status === null) {
+    return null
+  }
+
+  return (
+    params.status.changes.find((change) => {
+      return change.path === params.activeDiffPath
+    }) ?? null
+  )
+}
+
+const resolveOpenDiffChange = (params: {
+  activeChange: GitStatusChange | null
+  diffView: GitDiffViewMapper
+}): GitStatusChange | null => {
+  if (params.diffView !== GitDiffViewMapper.TREE) {
+    return null
+  }
+
+  return params.activeChange
+}
+
+const resolveRepoRoot = (params: { repoState: GitRepoState }): string | null => {
+  if (params.repoState.status === 'ready') {
+    return params.repoState.repoRoot
+  }
+
+  return null
+}
+
 export const GitController = (): JSX.Element => {
   const { file, host, root } = useLocalSearchParams<{ file?: string; host: string; root?: string }>()
+  const { diffView } = useDiffView()
   const { navigationTheme } = useThemePreference()
   const { openDrawer } = useOpenScreens()
+  const navigation = useNavigation()
   const [repoState, setRepoState] = useState<GitRepoState>({ status: 'loading' })
   const [status, setStatus] = useState<GitStatus | null>(null)
   const [isLoadingStatus, setIsLoadingStatus] = useState(false)
+  const [isRefreshingStatus, setIsRefreshingStatus] = useState(false)
   const [diffLayout, setDiffLayout] = useState<GitDiffLayoutMapper>(() => {
     return gitScreenUseCase.loadDiffLayout()
   })
@@ -158,9 +155,22 @@ export const GitController = (): JSX.Element => {
   const [expandedByKey, setExpandedByKey] = useState<Record<string, boolean>>({})
   const [patchByKey, setPatchByKey] = useState<Record<string, GitDiffFilePatch | null | undefined>>({})
   const [statusRefreshToken, setStatusRefreshToken] = useState(0)
+  const [activeDiffPath, setActiveDiffPath] = useState<string | null>(null)
+  const [expandedChangeDirPaths, setExpandedChangeDirPaths] = useState<Record<string, boolean>>({})
   const autoOpenKeyRef = useRef<string | null>(null)
+  const isRouteFocusedRef = useRef(false)
   const loadingRowKeysRef = useRef<Set<string>>(new Set())
   const patchLoadIdRef = useRef(0)
+
+  useFocusEffect(
+    useCallback(() => {
+      isRouteFocusedRef.current = true
+
+      return () => {
+        isRouteFocusedRef.current = false
+      }
+    }, []),
+  )
 
   useEffect(() => {
     setRepoState({ status: 'loading' })
@@ -200,6 +210,7 @@ export const GitController = (): JSX.Element => {
       })
       .finally(() => {
         setIsLoadingStatus(false)
+        setIsRefreshingStatus(false)
       })
   }, [repoState, statusRefreshToken])
 
@@ -218,6 +229,52 @@ export const GitController = (): JSX.Element => {
     })
   }, [diffMode, diffScope, expandedByKey, patchByKey, status])
 
+  const changeTreeRows = useMemo(() => {
+    return gitChangeTreeService.buildRows({
+      changes: status?.changes ?? [],
+      expandedPaths: expandedChangeDirPaths,
+    })
+  }, [expandedChangeDirPaths, status])
+
+  const repoRoot = useMemo(() => {
+    return resolveRepoRoot({ repoState })
+  }, [repoState])
+
+  const activeChange = useMemo(() => {
+    return resolveActiveChange({ activeDiffPath, status })
+  }, [activeDiffPath, status])
+
+  const openDiffChange = useMemo(() => {
+    return resolveOpenDiffChange({ activeChange, diffView })
+  }, [activeChange, diffView])
+
+  const isDiffOpen = openDiffChange !== null
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!isRouteFocusedRef.current || !isDiffOpen) {
+        return false
+      }
+      setActiveDiffPath(null)
+
+      return true
+    })
+
+    return () => {
+      subscription.remove()
+    }
+  }, [isDiffOpen])
+
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !isDiffOpen })
+  }, [isDiffOpen, navigation])
+
+  useEffect(() => {
+    if (activeDiffPath !== null && status !== null && activeChange === null) {
+      setActiveDiffPath(null)
+    }
+  }, [activeChange, activeDiffPath, status])
+
   const handlePressAbout = (): void => {
     router.navigate({ pathname: '/about' })
   }
@@ -226,44 +283,15 @@ export const GitController = (): JSX.Element => {
     router.navigate({ pathname: '/settings' })
   }
 
-  const loadUntrackedPatch = (params: { repoRoot: string; row: GitScreenRow }): Promise<GitDiffFilePatch | null> => {
-    const { repoRoot, row } = params
-
-    return serverConnectUseCase.getTransport({ hostId: host }).then((transport) => {
-      return fileReadService
-        .openFile({
-          path: remotePathUtil.join({ dir: repoRoot, name: row.change.path }),
-          transport,
-        })
-        .then((openResult) => {
-          return accumulateUntrackedContent({ openResult, text: '', transport })
-        })
-        .then((untrackedContent) => {
-          if (untrackedContent.isBinary) {
-            return { additions: 0, deletions: 0, from: null, hunks: [], to: row.change.path }
-          }
-
-          return gitDiffParseUtil.toAddedPatch({
-            content: untrackedContent.text,
-            isTruncated: untrackedContent.isTruncated,
-            path: row.change.path,
-          })
-        })
-    })
-  }
-
   const loadRowPatch = (params: { repoRoot: string; row: GitScreenRow }): Promise<GitDiffFilePatch | null> => {
     const { repoRoot, row } = params
-    if (row.change.type === GitStatusChangeTypeMapper.UNTRACKED) {
-      return loadUntrackedPatch({ repoRoot, row })
-    }
 
     return serverConnectUseCase.getTransport({ hostId: host }).then((transport) => {
-      return gitDiffService.getFilePatch({
-        mode: diffMode,
-        path: row.change.path,
+      return gitScreenUseCase.loadFilePatch({
+        change: row.change,
+        diffMode,
+        diffScope,
         repoRoot,
-        scope: diffScope,
         transport,
       })
     })
@@ -273,6 +301,16 @@ export const GitController = (): JSX.Element => {
     const nextIsExpanded = !row.isExpanded
     setExpandedByKey((previous) => {
       return { ...previous, [row.rowKey]: nextIsExpanded }
+    })
+  }
+
+  const openDiffWithExpandedDirs = (change: GitStatusChange): void => {
+    setActiveDiffPath(change.path)
+    setExpandedChangeDirPaths((previous) => {
+      return {
+        ...previous,
+        ...treeExpansionUtil.toExpandedPathsMap({ paths: gitChangeTreeService.toDirPaths({ path: change.path }) }),
+      }
     })
   }
 
@@ -291,11 +329,16 @@ export const GitController = (): JSX.Element => {
       return
     }
     autoOpenKeyRef.current = autoOpenKey
+    if (diffView === GitDiffViewMapper.TREE) {
+      openDiffWithExpandedDirs(change)
+
+      return
+    }
     const autoOpenRowKey = `${diffMode}::${diffScope}::${change.path}`
     setExpandedByKey((previous) => {
       return { ...previous, [autoOpenRowKey]: true }
     })
-  }, [repoState, status, file, diffMode, diffScope, host])
+  }, [repoState, status, file, diffMode, diffScope, host, diffView])
 
   useEffect(() => {
     if (repoState.status !== 'ready') {
@@ -353,9 +396,44 @@ export const GitController = (): JSX.Element => {
     patchLoadIdRef.current = patchLoadIdRef.current + 1
     loadingRowKeysRef.current = new Set()
     setPatchByKey({})
+    setIsRefreshingStatus(repoState.status === 'ready')
     setStatusRefreshToken((previous) => {
       return previous + 1
     })
+  }
+
+  const handlePressChangeDir = (row: GitChangeTreeRow): void => {
+    setExpandedChangeDirPaths((previous) => {
+      return { ...previous, [row.path]: !row.isExpanded }
+    })
+  }
+
+  const handlePressChangeFile = (row: GitChangeTreeRow): void => {
+    if (row.change === null) {
+      return
+    }
+    setActiveDiffPath(row.change.path)
+  }
+
+  const handleCloseDiff = (): void => {
+    setActiveDiffPath(null)
+  }
+
+  const resolveLayoutSelects = (): AppTopBarSelect[] => {
+    if (diffView === GitDiffViewMapper.TREE) {
+      return []
+    }
+
+    return [
+      {
+        key: 'diff-layout',
+        onChange: (value) => {
+          handleChangeLayout(value as GitDiffLayoutMapper)
+        },
+        options: DIFF_LAYOUT_OPTIONS,
+        value: diffLayout,
+      },
+    ]
   }
 
   const selects: AppTopBarSelect[] = [
@@ -375,14 +453,7 @@ export const GitController = (): JSX.Element => {
       options: DIFF_SCOPE_OPTIONS,
       value: diffScope,
     },
-    {
-      key: 'diff-layout',
-      onChange: (value) => {
-        handleChangeLayout(value as GitDiffLayoutMapper)
-      },
-      options: DIFF_LAYOUT_OPTIONS,
-      value: diffLayout,
-    },
+    ...resolveLayoutSelects(),
   ]
 
   const renderPendingRepo = (): JSX.Element => {
@@ -401,30 +472,67 @@ export const GitController = (): JSX.Element => {
     )
   }
 
-  return (
-    <CutoutSafeArea style={[styles.safeArea, { backgroundColor: navigationTheme.colors.background }]}>
-      <CollapsibleTopBar
-        actions={[{ icon: 'refresh', key: 'refresh', onPress: handleRefresh, tip: 'Refresh status' }]}
-        onPressMenu={openDrawer}
+  const renderChanges = (): JSX.Element => {
+    if (diffView === GitDiffViewMapper.TREE) {
+      return (
+        <ChangedFileTree
+          isLoading={isLoadingStatus}
+          isRefreshing={isRefreshingStatus}
+          onPressDir={handlePressChangeDir}
+          onPressFile={handlePressChangeFile}
+          onRefresh={handleRefresh}
+          rows={changeTreeRows}
+        />
+      )
+    }
+
+    return (
+      <ChangedFileList diffLayout={diffLayout} isLoading={isLoadingStatus} onPressRow={handlePressRow} rows={rows} />
+    )
+  }
+
+  const renderDiffScreen = (): JSX.Element | null => {
+    if (openDiffChange === null || repoRoot === null) {
+      return null
+    }
+
+    return (
+      <DiffScreen
+        branchName={status?.branch?.head ?? null}
+        change={openDiffChange}
+        diffMode={diffMode}
+        diffScope={diffScope}
+        hostId={host}
         onPressAbout={handlePressAbout}
+        onPressBack={handleCloseDiff}
         onPressSettings={handlePressSettings}
-        selects={selects}
-        title={status?.branch?.head ?? 'Git'}
+        repoRoot={repoRoot}
       />
-      {repoState.status === 'ready' && (
-        <View style={styles.container}>
-          <BranchHeader branch={status?.branch ?? null} />
-          <ChangedFileList
-            diffLayout={diffLayout}
-            isLoading={isLoadingStatus}
-            onPressRow={handlePressRow}
-            rows={rows}
-          />
-        </View>
-      )}
-      {repoState.status !== 'ready' && renderPendingRepo()}
-      <AppBottomBar branchName={status?.branch?.head ?? null} />
-    </CutoutSafeArea>
+    )
+  }
+
+  return (
+    <View style={[styles.root, { backgroundColor: navigationTheme.colors.background }]}>
+      <CutoutSafeArea style={styles.safeArea}>
+        <CollapsibleTopBar
+          actions={[{ icon: 'refresh', key: 'refresh', onPress: handleRefresh, tip: 'Refresh status' }]}
+          onPressMenu={openDrawer}
+          onPressAbout={handlePressAbout}
+          onPressSettings={handlePressSettings}
+          selects={selects}
+          title={status?.branch?.head ?? 'Git'}
+        />
+        {repoState.status === 'ready' && (
+          <View style={styles.container}>
+            <BranchHeader branch={status?.branch ?? null} />
+            {renderChanges()}
+          </View>
+        )}
+        {repoState.status !== 'ready' && renderPendingRepo()}
+        <AppBottomBar branchName={status?.branch?.head ?? null} />
+      </CutoutSafeArea>
+      {renderDiffScreen()}
+    </View>
   )
 }
 
@@ -440,6 +548,9 @@ const styles = StyleSheet.create({
   pendingText: {
     fontSize: 14,
     opacity: 0.7,
+  },
+  root: {
+    flex: 1,
   },
   safeArea: {
     flex: 1,

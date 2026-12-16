@@ -7,18 +7,19 @@ import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { PaperProvider } from 'react-native-paper'
 
 import { deviceKeyUseCase } from '#src/business/use-case/device-key-use-case'
-import { AppUpdateProvider } from '#src/ui-component/app-update-context'
 import { AnimatedSplashOverlay } from '#src/ui-component/animated-icon'
+import { AppUpdateProvider } from '#src/ui-component/app-update-context'
+import { BiometricLockProvider } from '#src/ui-component/biometric-lock-context'
+import { BiometricLockGate } from '#src/ui-component/biometric-lock-gate'
 import { FontSizeProvider } from '#src/ui-component/code-viewer/font-size-context'
 import { LineNumbersProvider } from '#src/ui-component/code-viewer/line-numbers-context'
 import { ViewMarginProvider } from '#src/ui-component/code-viewer/view-margin-context'
 import { WordWrapProvider } from '#src/ui-component/code-viewer/word-wrap-context'
-import { BiometricLockGate } from '#src/ui-component/biometric-lock-gate'
-import { BiometricLockProvider } from '#src/ui-component/biometric-lock-context'
 import { DisplayCutoutProvider } from '#src/ui-component/display-cutout-context'
 import { FabOpacityProvider } from '#src/ui-component/fab-opacity-context'
 import { FooterProvider } from '#src/ui-component/footer-context'
 import { FullscreenProvider } from '#src/ui-component/fullscreen-context'
+import { DiffViewProvider } from '#src/ui-component/git/diff-view-context'
 import { AlwaysOpenDrawerProvider } from '#src/ui-component/open-screens/always-open-drawer-context'
 import { OpenScreensProvider } from '#src/ui-component/open-screens/open-screens-context'
 import { PlantumlServerProvider } from '#src/ui-component/plantuml/plantuml-server-context'
@@ -66,37 +67,39 @@ export const RootShell = (): JSX.Element => {
         <DisplayCutoutProvider>
           <AlwaysOpenDrawerProvider>
             <OpenScreensProvider>
-              <TreeDensityProvider>
-                <DotFilesProvider>
-                  <FileNestingProvider>
-                    <IgnoredFilesProvider>
-                      <FabOpacityProvider>
-                        <LineNumbersProvider>
-                          <FontSizeProvider>
-                            <ViewMarginProvider>
-                              <WordWrapProvider>
-                                <SearchIgnoredFilesProvider>
-                                  <PlantumlServerProvider>
-                                    <FooterProvider>
-                                      <FullscreenProvider>
-                                        <BiometricLockProvider>
-                                          <AppUpdateProvider>
-                                            <ThemedAppRoot />
-                                          </AppUpdateProvider>
-                                        </BiometricLockProvider>
-                                      </FullscreenProvider>
-                                    </FooterProvider>
-                                  </PlantumlServerProvider>
-                                </SearchIgnoredFilesProvider>
-                              </WordWrapProvider>
-                            </ViewMarginProvider>
-                          </FontSizeProvider>
-                        </LineNumbersProvider>
-                      </FabOpacityProvider>
-                    </IgnoredFilesProvider>
-                  </FileNestingProvider>
-                </DotFilesProvider>
-              </TreeDensityProvider>
+              <DiffViewProvider>
+                <TreeDensityProvider>
+                  <DotFilesProvider>
+                    <FileNestingProvider>
+                      <IgnoredFilesProvider>
+                        <FabOpacityProvider>
+                          <LineNumbersProvider>
+                            <FontSizeProvider>
+                              <ViewMarginProvider>
+                                <WordWrapProvider>
+                                  <SearchIgnoredFilesProvider>
+                                    <PlantumlServerProvider>
+                                      <FooterProvider>
+                                        <FullscreenProvider>
+                                          <BiometricLockProvider>
+                                            <AppUpdateProvider>
+                                              <ThemedAppRoot />
+                                            </AppUpdateProvider>
+                                          </BiometricLockProvider>
+                                        </FullscreenProvider>
+                                      </FooterProvider>
+                                    </PlantumlServerProvider>
+                                  </SearchIgnoredFilesProvider>
+                                </WordWrapProvider>
+                              </ViewMarginProvider>
+                            </FontSizeProvider>
+                          </LineNumbersProvider>
+                        </FabOpacityProvider>
+                      </IgnoredFilesProvider>
+                    </FileNestingProvider>
+                  </DotFilesProvider>
+                </TreeDensityProvider>
+              </DiffViewProvider>
             </OpenScreensProvider>
           </AlwaysOpenDrawerProvider>
         </DisplayCutoutProvider>
