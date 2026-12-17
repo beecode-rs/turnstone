@@ -20,7 +20,7 @@ const isReleaseBuild = () => {
 // and nothing in the app imports, so release builds exclude them from expo
 // autolinking instead of patching every removed API. Local dev builds keep
 // them, following the same CI / TURNSTONE_RELEASE_BUILD convention as
-// plugins/with-app-name.ts.
+// plugins/with-app-identity.ts.
 const excludedDevModules = ['expo-dev-client', 'expo-dev-launcher', 'expo-dev-menu', 'expo-dev-menu-interface']
 
 const excludeDevModulesFromAutolinking = () => {

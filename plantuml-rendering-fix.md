@@ -118,7 +118,7 @@ JS-only change: reload the dev client (no APK rebuild needed).
   running metro).
 - Lint: prettier + jsonsort pass; eslint is intentionally skipped project-wide
   (typescript-eslint cannot load TypeScript 7, as noted in `release.yml`).
-- `pnpm prebuild-android` produces a main manifest containing
+- `pnpm android-prebuild` produces a main manifest containing
   `android:usesCleartextTraffic="true"` exactly once.
 - End-to-end simulation of the new pipeline against the live servers:
 

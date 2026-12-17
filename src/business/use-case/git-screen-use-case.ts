@@ -27,6 +27,20 @@ export const gitScreenUseCase = {
     return diffScopeDal.read() ?? GitDiffScopeMapper.CHANGES
   },
 
+  loadExpandableFilePatch: (params: {
+    change: GitStatusChange
+    diffMode: GitDiffModeMapper
+    repoRoot: string
+    transport: SshTransport
+  }): Promise<GitDiffFilePatch | null> => {
+    const { change, diffMode, repoRoot, transport } = params
+    if (change.type === GitStatusChangeTypeMapper.UNTRACKED) {
+      return gitUntrackedPatchService.getPatch({ path: change.path, repoRoot, transport })
+    }
+
+    return gitDiffService.getExpandableFilePatch({ mode: diffMode, path: change.path, repoRoot, transport })
+  },
+
   loadFilePatch: (params: {
     change: GitStatusChange
     diffMode: GitDiffModeMapper

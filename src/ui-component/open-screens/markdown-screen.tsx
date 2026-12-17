@@ -7,6 +7,7 @@ import { markdownBlockSessionService } from '#src/business/service/markdown-bloc
 import { RemoteExecService } from '#src/business/service/remote-exec-service'
 import { serverConnectUseCase } from '#src/business/use-case/server-connect-use-case'
 import { AppBottomBar } from '#src/ui-component/app-bottom-bar'
+import { type AppTopBarAction } from '#src/ui-component/app-top-bar'
 import { CollapsibleTopBar } from '#src/ui-component/collapsible-top-bar'
 import { MarkdownView } from '#src/ui-component/markdown/markdown-view'
 import { useOpenScreens } from '#src/ui-component/open-screens/open-screens-context'
@@ -32,6 +33,7 @@ const resolveViewToggleTip = (params: { viewMode: ViewerModeMapper }): string =>
 }
 
 export type MarkdownScreenProps = {
+  diffActions: AppTopBarAction[]
   hostId: string
   onCodeBlockPress: (block: MarkdownCodeBlock) => void
   path: string
@@ -40,6 +42,7 @@ export type MarkdownScreenProps = {
 }
 
 export const MarkdownScreen = (props: MarkdownScreenProps): JSX.Element => {
+  const { diffActions } = props
   const { openDrawer, openFile } = useOpenScreens()
   const [viewMode, setViewMode] = useState<ViewerModeMapper>(ViewerModeMapper.RENDERED)
   const [branchName, setBranchName] = useState<string | null>(null)
@@ -108,6 +111,7 @@ export const MarkdownScreen = (props: MarkdownScreenProps): JSX.Element => {
     <>
       <CollapsibleTopBar
         actions={[
+          ...diffActions,
           { icon: 'refresh', key: 'refresh', onPress: handleRefresh, tip: 'Refresh' },
           {
             icon: resolveViewToggleIcon({ viewMode }),

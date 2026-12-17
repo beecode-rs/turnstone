@@ -89,6 +89,7 @@ navigating to a non-repo directory hides it again):
 - [ ] Rename rows show both the old and the new path.
 - [ ] Expand a binary file row (e.g. a modified .png): the diff area shows the binary note, never decoded content.
 - [ ] Switch the diff mode selector (Worktree / Cached / HEAD) and expand the same file: the patch reflects the selected mode (staged-only changes appear under Cached).
+- [ ] In the tree view, open a file whose changes sit between unchanged code: the diff shows only the changed lines, with a wide expand button above the first change, below the last one, and a pair of buttons between two edits; each tap reveals 10 more unchanged lines on that button's side, the buttons disappear once no hidden line is left, and the top bar's expand button (shown only while lines are hidden) reveals everything.
 - [ ] Outside a git repository the tree header shows no Git button; opening /git/[host] directly for a non-repo root shows "Not a git repository".
 
 ## 8. Watch remote changes

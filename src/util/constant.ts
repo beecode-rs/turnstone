@@ -97,7 +97,10 @@ export const constant = {
     maxOnDemandBytes: 2097152,
   },
   gitDiff: {
+    changesContextLines: 3,
     fullFileContextLines: 1000000,
+    gapExpandLines: 10,
+    noNewlineMarker: '\\ No newline at end of file',
     numstatRecordRegex: /^(\d+|-)\t(\d+|-)\t(.*)$/,
   },
   gitignore: {
@@ -114,6 +117,14 @@ export const constant = {
   },
   lineSplit: {
     lineFeedByte: 10,
+  },
+  markdownFence: {
+    blockIndexAttribute: 'data-block-index',
+    coreRuleName: 'turnstone_fence_attributes',
+    infoTokenRegex: /^\S*/,
+    kindAttribute: 'data-fence-kind',
+    mermaidInfoTokens: ['mermaid'],
+    plantumlInfoTokens: ['plantuml', 'puml', 'uml'],
   },
   markdownLink: {
     schemeRegex: /^[a-z][a-z0-9+.-]*:/i,

@@ -6,10 +6,21 @@ Requires [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io).
 git clone https://github.com/beecode-rs/turnstone.git
 cd turnstone
 pnpm install
-pnpm android-rebuild && pnpm android-release
+pnpm android-rebuild && pnpm android-install
 ```
 
-`pnpm android` and `pnpm start` start the Metro dev server and open the installed development client on a connected Android device or emulator — they never build. When the native project needs rebuilding, run `pnpm android-rebuild` (clean prebuild + patch, regenerates the android project without building) and then `pnpm android-release` (builds, installs, and launches). `pnpm android-install` re-installs the last built debug APK after an uninstall, without rebuilding. The `start-usb` and `start-tailscale` scripts cover device packaging over USB and Tailscale (see [android-network-dev.md](../../docs/android-network-dev.md)).
+Android scripts, in the order a native change needs them:
+
+- `pnpm android-prebuild`: regenerates `android/` from `app.json` (clean prebuild plus the build patches from `scripts/patch-android-build.mjs`). No build.
+- `pnpm android-build`: builds the debug APK to `android/app/build/outputs/apk/debug/app-debug.apk`. No install.
+- `pnpm android-rebuild`: `android-prebuild` followed by `android-build`. Run it after a change to native config: `app.json`, a config plugin, or a dependency with native code.
+- `pnpm android-install`: installs that APK on the attached device. With several devices attached, pick one: `pnpm android-install <serial>`.
+- `pnpm android` and `pnpm start`: start the Metro dev server and open the installed development client. They never build.
+- `pnpm android-release`: builds, installs and launches a release variant. Run `pnpm android-prebuild` first when native config changed.
+
+The `start-usb` and `start-tailscale` scripts cover device packaging over USB and Tailscale (see [android-network-dev.md](../../docs/android-network-dev.md)).
+
+Local debug builds carry their own app identity, set by `plugins/with-app-identity.ts`: the name `Turnstone (dev)`, the scheme `turnstone-dev` and the Android application id `com.turnstoneapp.dev`. They install next to a release build (`com.turnstoneapp`, signed with the release key) and keep their own data, and Metro opens them through their own `exp+turnstone-dev` launch scheme. Builds made with `TURNSTONE_RELEASE_BUILD=1` or in CI keep the release identity.
 
 Automated gates:
 

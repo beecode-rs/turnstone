@@ -4,7 +4,6 @@ import { Button } from 'react-native-paper'
 
 import { GitDiffLayoutMapper } from '#src/business/enum/git-diff-layout-mapper-enum'
 import { type GitDiffModeMapper } from '#src/business/enum/git-diff-mode-mapper-enum'
-import { type GitDiffScopeMapper } from '#src/business/enum/git-diff-scope-mapper-enum'
 import { type GitStatusChange } from '#src/business/model/git-status'
 import { gitScreenUseCase } from '#src/business/use-case/git-screen-use-case'
 import { AppBottomBar } from '#src/ui-component/app-bottom-bar'
@@ -12,6 +11,7 @@ import { type AppTopBarAction } from '#src/ui-component/app-top-bar'
 import { CollapsibleTopBar } from '#src/ui-component/collapsible-top-bar'
 import { CutoutSafeArea } from '#src/ui-component/cutout-safe-area'
 import { DiffView } from '#src/ui-component/git/diff-view'
+import { useDiffCollapse } from '#src/ui-component/git/use-diff-collapse'
 import { useGitFilePatch } from '#src/ui-component/git/use-git-file-patch'
 import { useThemePreference } from '#src/ui-component/theme/theme-context'
 import { gitTreeStatusUtil } from '#src/util/git-tree-status-util'
@@ -41,7 +41,6 @@ export type DiffScreenProps = {
   branchName: string | null
   change: GitStatusChange
   diffMode: GitDiffModeMapper
-  diffScope: GitDiffScopeMapper
   hostId: string
   onPressAbout: () => void
   onPressBack: () => void
@@ -50,8 +49,7 @@ export type DiffScreenProps = {
 }
 
 export const DiffScreen = (props: DiffScreenProps): JSX.Element => {
-  const { branchName, change, diffMode, diffScope, hostId, onPressAbout, onPressBack, onPressSettings, repoRoot } =
-    props
+  const { branchName, change, diffMode, hostId, onPressAbout, onPressBack, onPressSettings, repoRoot } = props
   const { colors } = useThemePreference().navigationTheme
   const [layout, setLayout] = useState<GitDiffLayoutMapper>(() => {
     return gitScreenUseCase.loadDiffLayout()
@@ -60,11 +58,11 @@ export const DiffScreen = (props: DiffScreenProps): JSX.Element => {
   const { errorMessage, isLoading, patch } = useGitFilePatch({
     change,
     diffMode,
-    diffScope,
     hostId,
     refreshToken,
     repoRoot,
   })
+  const collapse = useDiffCollapse({ patch })
   const fileName = useMemo(() => {
     return remotePathUtil.toParts({ path: change.path }).at(-1) ?? change.path
   }, [change.path])
@@ -82,6 +80,16 @@ export const DiffScreen = (props: DiffScreenProps): JSX.Element => {
     gitScreenUseCase.persistDiffLayout({ layout: nextLayout })
   }
 
+  const resolveExpandAllActions = (): AppTopBarAction[] => {
+    if (collapse.hiddenLinesCount === 0) {
+      return []
+    }
+
+    return [
+      { icon: 'unfold-more-horizontal', key: 'expand-all', onPress: collapse.expandAll, tip: 'Show all hidden lines' },
+    ]
+  }
+
   const resolveTopBarActions = (): AppTopBarAction[] => {
     if (isUntrackedFolder) {
       return []
@@ -89,6 +97,7 @@ export const DiffScreen = (props: DiffScreenProps): JSX.Element => {
 
     return [
       { icon: 'refresh', key: 'refresh', onPress: handleRefresh, tip: 'Refresh diff' },
+      ...resolveExpandAllActions(),
       {
         icon: resolveLayoutIcon({ layout: nextLayout }),
         key: 'toggle-layout',
@@ -144,7 +153,7 @@ export const DiffScreen = (props: DiffScreenProps): JSX.Element => {
         }
       >
         <View style={styles.patchContent}>
-          <DiffView layout={layout} patch={patch} />
+          <DiffView collapse={collapse.view} layout={layout} patch={patch} />
         </View>
       </ScrollView>
     )

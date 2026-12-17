@@ -5,6 +5,7 @@ import { GitBranchService } from '#src/business/service/git-branch-service'
 import { RemoteExecService } from '#src/business/service/remote-exec-service'
 import { serverConnectUseCase } from '#src/business/use-case/server-connect-use-case'
 import { AppBottomBar } from '#src/ui-component/app-bottom-bar'
+import { type AppTopBarAction } from '#src/ui-component/app-top-bar'
 import { CollapsibleTopBar } from '#src/ui-component/collapsible-top-bar'
 import { MermaidView } from '#src/ui-component/mermaid/mermaid-view'
 import { useOpenScreens } from '#src/ui-component/open-screens/open-screens-context'
@@ -29,6 +30,7 @@ const resolveViewToggleTip = (params: { viewMode: ViewerModeMapper }): string =>
 }
 
 export type MermaidScreenProps = {
+  diffActions: AppTopBarAction[]
   hostId: string
   path: string
   onPressAbout: () => void
@@ -36,6 +38,7 @@ export type MermaidScreenProps = {
 }
 
 export const MermaidScreen = (props: MermaidScreenProps): JSX.Element => {
+  const { diffActions } = props
   const { openDrawer } = useOpenScreens()
   const [viewMode, setViewMode] = useState<ViewerModeMapper>(ViewerModeMapper.RENDERED)
   const [branchName, setBranchName] = useState<string | null>(null)
@@ -98,6 +101,7 @@ export const MermaidScreen = (props: MermaidScreenProps): JSX.Element => {
     <>
       <CollapsibleTopBar
         actions={[
+          ...diffActions,
           { icon: 'refresh', key: 'refresh', onPress: handleRefresh, tip: 'Refresh' },
           {
             icon: resolveViewToggleIcon({ viewMode }),

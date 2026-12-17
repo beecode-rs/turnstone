@@ -143,7 +143,7 @@ Android sometimes disables it silently.
 
 ```sh
 # install / update the dev APK without USB
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+pnpm android-install
 
 # live logs (crashes, console.log, Metro reloads)
 adb logcat

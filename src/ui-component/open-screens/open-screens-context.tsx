@@ -13,24 +13,30 @@ import {
 import { openScreensUseCase } from '#src/business/use-case/open-screens-use-case'
 import { OPEN_SCREENS_INITIAL_STATE, type OpenScreensState, openScreensUtil } from '#src/util/open-screens-util'
 
-interface OpenScreensContextValue {
+type OpenScreensProject = {
+  hostId: string
+  projectId: string | undefined
+}
+
+type OpenScreensContextValue = {
   activeFilePath: string | null
   activateFile: (params: { path: string | null }) => void
   closeDrawer: () => void
   closeFile: (params: { path: string }) => void
+  enterProject: (params: OpenScreensProject) => void
+  exitProject: () => void
   isDrawerOpen: boolean
   openDrawer: () => void
   openFile: (params: { path: string }) => void
   openFilePaths: string[]
   reset: () => void
-  setHost: (params: { hostId: string }) => void
 }
 
 const OpenScreensContext = createContext<OpenScreensContextValue | undefined>(undefined)
 
 export const OpenScreensProvider = (props: { children: ReactNode }): JSX.Element => {
   const [state, setState] = useState<OpenScreensState>(OPEN_SCREENS_INITIAL_STATE)
-  const hostIdRef = useRef<string | null>(null)
+  const projectRef = useRef<OpenScreensProject | undefined>(undefined)
 
   const activateFile = useCallback((params: { path: string | null }) => {
     setState((previous) => {
@@ -66,26 +72,35 @@ export const OpenScreensProvider = (props: { children: ReactNode }): JSX.Element
     setState(OPEN_SCREENS_INITIAL_STATE)
   }, [])
 
-  const setHost = useCallback((params: { hostId: string }) => {
-    hostIdRef.current = params.hostId
-    const record = openScreensUseCase.loadOpenScreens({ hostId: params.hostId })
-    if (!record) {
-      setState(OPEN_SCREENS_INITIAL_STATE)
+  const enterProject = useCallback((params: OpenScreensProject) => {
+    const { hostId, projectId } = params
+    projectRef.current = { hostId, projectId }
+    const record = openScreensUseCase.loadOpenScreens({ hostId })
+    setState(openScreensUtil.restoreFiles({ projectId, record }))
+  }, [])
 
+  const exitProject = useCallback(() => {
+    const project = projectRef.current
+    projectRef.current = undefined
+    setState(OPEN_SCREENS_INITIAL_STATE)
+    if (!project) {
       return
     }
-    setState(openScreensUtil.restoreFiles({ record }))
+    openScreensUseCase.removeOpenScreens({ hostId: project.hostId })
   }, [])
 
   useEffect(() => {
-    const hostId = hostIdRef.current
-    if (!hostId) {
+    const project = projectRef.current
+    if (!project) {
       return
     }
     if (state === OPEN_SCREENS_INITIAL_STATE) {
       return
     }
-    openScreensUseCase.persistOpenScreens({ hostId, record: openScreensUtil.toRecord({ state }) })
+    openScreensUseCase.persistOpenScreens({
+      hostId: project.hostId,
+      record: openScreensUtil.toRecord({ projectId: project.projectId, state }),
+    })
   }, [state])
 
   const contextValue = useMemo(() => {
@@ -94,14 +109,15 @@ export const OpenScreensProvider = (props: { children: ReactNode }): JSX.Element
       activeFilePath: state.activeFilePath,
       closeDrawer,
       closeFile,
+      enterProject,
+      exitProject,
       isDrawerOpen: state.isDrawerOpen,
       openDrawer,
       openFile,
       openFilePaths: state.openFilePaths,
       reset,
-      setHost,
     }
-  }, [state, activateFile, closeDrawer, closeFile, openDrawer, openFile, reset, setHost])
+  }, [state, activateFile, closeDrawer, closeFile, enterProject, exitProject, openDrawer, openFile, reset])
 
   return <OpenScreensContext.Provider value={contextValue}>{props.children}</OpenScreensContext.Provider>
 }

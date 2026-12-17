@@ -50,8 +50,17 @@ const resolveMenuActions = (params: {
 export const TreeController = (): JSX.Element => {
   const { host, project } = useLocalSearchParams<{ host: string; project?: string }>()
   const { navigationTheme } = useThemePreference()
-  const { activateFile, activeFilePath, closeDrawer, closeFile, openDrawer, openFile, reset, setHost } =
-    useOpenScreens()
+  const {
+    activateFile,
+    activeFilePath,
+    closeDrawer,
+    closeFile,
+    enterProject,
+    exitProject,
+    openDrawer,
+    openFile,
+    reset,
+  } = useOpenScreens()
   const { isAlwaysOpenDrawer } = useAlwaysOpenDrawer()
   const { isDotFilesHidden } = useDotFiles()
   const { fileNesting } = useFileNesting()
@@ -68,6 +77,9 @@ export const TreeController = (): JSX.Element => {
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
   const rootPath = useMemo(() => {
     return treeBrowseUseCase.resolveRootPath({ hostId: host, projectId: project })
+  }, [host, project])
+  const projectId = useMemo(() => {
+    return treeBrowseUseCase.resolveProject({ hostId: host, projectId: project })?.id
   }, [host, project])
   const navigation = useNavigation()
   const isRouteFocusedRef = useRef(false)
@@ -120,6 +132,14 @@ export const TreeController = (): JSX.Element => {
       reset()
     }
   }, [reset])
+
+  useEffect(() => {
+    const unsubscribeBeforeRemove = navigation.addListener('beforeRemove', () => {
+      exitProject()
+    })
+
+    return unsubscribeBeforeRemove
+  }, [exitProject, navigation])
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -186,7 +206,7 @@ export const TreeController = (): JSX.Element => {
     router.navigate({ params: { host }, pathname: '/tree/[host]' })
   }
 
-  const handleDrawerPressProjects = (): void => {
+  const handleDrawerPressClose = (): void => {
     closeDrawer()
     router.back()
   }
@@ -203,8 +223,8 @@ export const TreeController = (): JSX.Element => {
       <OpenScreensDrawer
         isPersistent={isPersistent}
         onCloseFile={handleDrawerCloseFile}
+        onPressClose={handleDrawerPressClose}
         onPressFile={handleDrawerPressFile}
-        onPressProjects={handleDrawerPressProjects}
         onPressTree={handleDrawerPressTree}
         treeLabel={treeTitle}
       />
@@ -287,8 +307,8 @@ export const TreeController = (): JSX.Element => {
   }, [rootPath])
 
   useEffect(() => {
-    setHost({ hostId: host })
-  }, [host, setHost])
+    enterProject({ hostId: host, projectId })
+  }, [enterProject, host, projectId])
 
   useEffect(() => {
     const restoredExpandedPaths = treeBrowseUseCase.loadExpandedPaths({ hostId: host })

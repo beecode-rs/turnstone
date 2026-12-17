@@ -13,6 +13,12 @@ export const OPEN_SCREENS_INITIAL_STATE: OpenScreensState = {
   openFilePaths: [],
 }
 
+type StoredOpenScreensRecord = {
+  activeFilePath: string | null
+  openFilePaths: string[]
+  projectId?: string
+}
+
 export const openScreensUtil = {
   activateFile(params: { path: string | null; state: OpenScreensState }): OpenScreensState {
     const { path, state } = params
@@ -88,8 +94,11 @@ export const openScreensUtil = {
     return OpenFileKindMapper.FILE
   },
 
-  restoreFiles(params: { record: { activeFilePath: string | null; openFilePaths: string[] } }): OpenScreensState {
-    const { record } = params
+  restoreFiles(params: { projectId?: string; record?: StoredOpenScreensRecord }): OpenScreensState {
+    const { projectId, record } = params
+    if (!record || record.projectId !== projectId) {
+      return OPEN_SCREENS_INITIAL_STATE
+    }
 
     return {
       activeFilePath: record.activeFilePath,
@@ -98,12 +107,13 @@ export const openScreensUtil = {
     }
   },
 
-  toRecord(params: { state: OpenScreensState }): { activeFilePath: string | null; openFilePaths: string[] } {
-    const { state } = params
+  toRecord(params: { projectId?: string; state: OpenScreensState }): StoredOpenScreensRecord {
+    const { projectId, state } = params
 
     return {
       activeFilePath: state.activeFilePath,
       openFilePaths: state.openFilePaths,
+      projectId,
     }
   },
 }
