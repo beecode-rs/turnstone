@@ -325,6 +325,195 @@ methods:
             name: a
             path: a
             rowKey: 'file:a'
+      # One: a folder holding only a nested folder is compacted into one row named after both folders
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: null
+                path: src/ui/b.ts
+                type: changed
+            expandedPaths: {}
+        result:
+          - change: null
+            depth: 0
+            isDir: true
+            isExpanded: false
+            name: src/ui
+            path: src/ui
+            rowKey: 'dir:src/ui'
+      # Many: a chain of folders each holding only one folder compacts into one row that lists the deepest folder's files
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: null
+                path: src/ui/component/b.ts
+                type: changed
+              - origPath: null
+                path: src/ui/component/a.ts
+                type: untracked
+            expandedPaths:
+              src/ui/component: true
+        result:
+          - change: null
+            depth: 0
+            isDir: true
+            isExpanded: true
+            name: src/ui/component
+            path: src/ui/component
+            rowKey: 'dir:src/ui/component'
+          - change:
+              origPath: null
+              path: src/ui/component/a.ts
+              type: untracked
+            depth: 1
+            isDir: false
+            isExpanded: false
+            name: a.ts
+            path: src/ui/component/a.ts
+            rowKey: 'file:src/ui/component/a.ts'
+          - change:
+              origPath: null
+              path: src/ui/component/b.ts
+              type: changed
+            depth: 1
+            isDir: false
+            isExpanded: false
+            name: b.ts
+            path: src/ui/component/b.ts
+            rowKey: 'file:src/ui/component/b.ts'
+      # Many: a folder holding two folders keeps them as separate rows
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: null
+                path: lib/one/x.ts
+                type: changed
+              - origPath: null
+                path: lib/two/y.ts
+                type: changed
+            expandedPaths:
+              lib: true
+        result:
+          - change: null
+            depth: 0
+            isDir: true
+            isExpanded: true
+            name: lib
+            path: lib
+            rowKey: 'dir:lib'
+          - change: null
+            depth: 1
+            isDir: true
+            isExpanded: false
+            name: one
+            path: lib/one
+            rowKey: 'dir:lib/one'
+          - change: null
+            depth: 1
+            isDir: true
+            isExpanded: false
+            name: two
+            path: lib/two
+            rowKey: 'dir:lib/two'
+      # Many: compaction stops at a folder holding a file or only a file, and a compacted row keeps its outer folder's sort place
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: null
+                path: src/a-c/y.ts
+                type: changed
+              - origPath: null
+                path: src/a/b/x.ts
+                type: changed
+              - origPath: null
+                path: src/file.ts
+                type: changed
+            expandedPaths:
+              src: true
+        result:
+          - change: null
+            depth: 0
+            isDir: true
+            isExpanded: true
+            name: src
+            path: src
+            rowKey: 'dir:src'
+          - change: null
+            depth: 1
+            isDir: true
+            isExpanded: false
+            name: a/b
+            path: src/a/b
+            rowKey: 'dir:src/a/b'
+          - change: null
+            depth: 1
+            isDir: true
+            isExpanded: false
+            name: a-c
+            path: src/a-c
+            rowKey: 'dir:src/a-c'
+          - change:
+              origPath: null
+              path: src/file.ts
+              type: changed
+            depth: 1
+            isDir: false
+            isExpanded: false
+            name: file.ts
+            path: src/file.ts
+            rowKey: 'file:src/file.ts'
+      # One: a chain ending in an untracked folder compacts into one leaf row that keeps the folder's change
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: null
+                path: src/ui/new-folder/
+                type: untracked
+            expandedPaths: {}
+        result:
+          - change:
+              origPath: null
+              path: src/ui/new-folder/
+              type: untracked
+            depth: 0
+            isDir: false
+            isExpanded: false
+            name: src/ui/new-folder/
+            path: src/ui/new-folder
+            rowKey: 'file:src/ui/new-folder'
+      # Oops: a compacted row stays collapsed when only a folder compacted into it is expanded
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: null
+                path: src/ui/b.ts
+                type: changed
+            expandedPaths:
+              src: true
+        result:
+          - change: null
+            depth: 0
+            isDir: true
+            isExpanded: false
+            name: src/ui
+            path: src/ui
+            rowKey: 'dir:src/ui'
+      # Lots: a deep chain of folders each holding only one folder compacts into a single row
+      - constructorParams: []
+        params:
+          - changes:
+              - origPath: null
+                path: a/b/c/d/e/f/g/h/i/j/k/l/deep.ts
+                type: changed
+            expandedPaths: {}
+        result:
+          - change: null
+            depth: 0
+            isDir: true
+            isExpanded: false
+            name: a/b/c/d/e/f/g/h/i/j/k/l
+            path: a/b/c/d/e/f/g/h/i/j/k/l
+            rowKey: 'dir:a/b/c/d/e/f/g/h/i/j/k/l'
   toDirPaths:
     terms:
       # Zero: a root level entry has no parent folders

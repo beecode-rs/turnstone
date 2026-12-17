@@ -9,11 +9,24 @@ import {
   type GitDiffHunk,
   type GitDiffWordPart,
 } from '#src/business/model/git-diff'
+import { DiffCollapseBar } from '#src/ui-component/git/diff-collapse-bar'
 import { useThemePreference } from '#src/ui-component/theme/theme-context'
+import {
+  type DiffCollapseBlock,
+  type DiffCollapseGap,
+  type DiffCollapseGapBar,
+  type DiffCollapseHunk,
+} from '#src/util/diff-collapse-util'
 import { type DiffSplitLine, type DiffSplitPair, diffSplitUtil } from '#src/util/diff-split-util'
 import { gitDiffParseUtil } from '#src/util/git-diff-parse-util'
 
+export type DiffViewCollapse = {
+  collapsedHunks: DiffCollapseHunk[]
+  onPressBar: (params: { bar: DiffCollapseGapBar; key: string }) => void
+}
+
 interface DiffViewProps {
+  collapse?: DiffViewCollapse
   layout: GitDiffLayoutMapper
   patch: GitDiffFilePatch | null
 }
@@ -33,6 +46,10 @@ interface SplitPairView {
   pair: DiffSplitPair
   wordParts: GitDiffWordPart[] | null
 }
+
+type SplitBlock = DiffCollapseGap | { pairs: SplitPairView[]; type: 'lines' }
+
+type UnifiedBlock = DiffCollapseGap | { groups: DiffLineGroup[]; type: 'lines' }
 
 const toDisplayContent = (content: string): string => {
   return content.replace(/\n$/, '')
@@ -114,8 +131,9 @@ const applyWalkChange = (params: { change: GitDiffChange; state: GroupWalkState 
   }
 }
 
-const buildHunkGroups = (hunk: GitDiffHunk): DiffLineGroup[] => {
-  const walkState = hunk.changes.reduce<GroupWalkState>(
+const buildLineGroups = (params: { changes: GitDiffChange[] }): DiffLineGroup[] => {
+  const { changes } = params
+  const walkState = changes.reduce<GroupWalkState>(
     (state, change): GroupWalkState => {
       return applyWalkChange({ change, state })
     },
@@ -139,9 +157,26 @@ const resolvePairWordParts = (pair: DiffSplitPair): GitDiffWordPart[] | null => 
   })
 }
 
-const buildPairViews = (hunk: GitDiffHunk): SplitPairView[] => {
-  return diffSplitUtil.toAlignedPairs({ changes: hunk.changes }).map((pair): SplitPairView => {
+const buildPairViews = (params: { changes: DiffSplitLine[] }): SplitPairView[] => {
+  const { changes } = params
+
+  return diffSplitUtil.toAlignedPairs({ changes }).map((pair): SplitPairView => {
     return { pair, wordParts: resolvePairWordParts(pair) }
+  })
+}
+
+const toSourceBlocks = (hunk: GitDiffHunk): DiffCollapseBlock[] => {
+  return [{ changes: hunk.changes, type: 'lines' }]
+}
+
+const toSourceHunks = (params: { collapse?: DiffViewCollapse; patch: GitDiffFilePatch | null }): DiffCollapseHunk[] => {
+  const { collapse, patch } = params
+  if (collapse !== undefined) {
+    return collapse.collapsedHunks
+  }
+
+  return (patch?.hunks ?? []).map((hunk): DiffCollapseHunk => {
+    return { blocks: toSourceBlocks(hunk), content: hunk.content }
   })
 }
 
@@ -162,26 +197,48 @@ const isWordPartHighlighted = (params: { part: GitDiffWordPart; type: GitDiffCha
 }
 
 export const DiffView = (props: DiffViewProps): JSX.Element => {
+  const { collapse, patch } = props
   const { diffColors, navigationTheme } = useThemePreference()
   const { colors } = navigationTheme
+  const sourceHunks = useMemo((): DiffCollapseHunk[] => {
+    return toSourceHunks({ collapse, patch })
+  }, [collapse, patch])
   const hunksWithGroups = useMemo(() => {
     if (props.layout !== GitDiffLayoutMapper.UNIFIED) {
       return []
     }
 
-    return (props.patch?.hunks ?? []).map((hunk) => {
-      return { groups: buildHunkGroups(hunk), hunk }
+    return sourceHunks.map((hunk) => {
+      return {
+        blocks: hunk.blocks.map((block): UnifiedBlock => {
+          if (block.type === 'gap') {
+            return block
+          }
+
+          return { groups: buildLineGroups({ changes: block.changes }), type: 'lines' }
+        }),
+        content: hunk.content,
+      }
     })
-  }, [props.patch, props.layout])
+  }, [props.layout, sourceHunks])
   const hunksWithPairs = useMemo(() => {
     if (props.layout !== GitDiffLayoutMapper.SPLIT) {
       return []
     }
 
-    return (props.patch?.hunks ?? []).map((hunk) => {
-      return { hunk, pairs: buildPairViews(hunk) }
+    return sourceHunks.map((hunk) => {
+      return {
+        blocks: hunk.blocks.map((block): SplitBlock => {
+          if (block.type === 'gap') {
+            return block
+          }
+
+          return { pairs: buildPairViews({ changes: block.changes }), type: 'lines' }
+        }),
+        content: hunk.content,
+      }
     })
-  }, [props.patch, props.layout])
+  }, [props.layout, sourceHunks])
 
   const toChangeColor = (type: GitDiffChangeTypeMapper): ColorValue => {
     if (type === GitDiffChangeTypeMapper.ADD) {
@@ -192,6 +249,34 @@ export const DiffView = (props: DiffViewProps): JSX.Element => {
     }
 
     return colors.text
+  }
+
+  const renderBlock = <LinesBlock extends { type: 'lines' }>(params: {
+    block: DiffCollapseGap | LinesBlock
+    blockIndex: number
+    renderLines: (linesBlock: LinesBlock) => JSX.Element[]
+  }): JSX.Element => {
+    const { block, blockIndex, renderLines } = params
+    if (block.type === 'gap') {
+      return (
+        <View key={`block-${String(blockIndex)}`}>
+          {block.bars.map((bar) => {
+            return (
+              <DiffCollapseBar
+                direction={bar.direction}
+                key={bar.direction}
+                label={bar.label}
+                onPress={() => {
+                  collapse?.onPressBar({ bar, key: block.key })
+                }}
+              />
+            )
+          })}
+        </View>
+      )
+    }
+
+    return <View key={`block-${String(blockIndex)}`}>{renderLines(block)}</View>
   }
 
   const renderLineContent = (group: DiffLineGroup): JSX.Element => {
@@ -322,11 +407,17 @@ export const DiffView = (props: DiffViewProps): JSX.Element => {
         {hunksWithPairs.map((hunkEntry, hunkIndex) => {
           return (
             <View key={`hunk-${String(hunkIndex)}`} style={styles.hunk}>
-              <Text style={[styles.hunkHeader, { color: colors.primary }]}>
-                {toDisplayContent(hunkEntry.hunk.content)}
-              </Text>
-              {hunkEntry.pairs.map((pairView, pairIndex) => {
-                return renderSplitPair({ pairIndex, pairView })
+              <Text style={[styles.hunkHeader, { color: colors.primary }]}>{toDisplayContent(hunkEntry.content)}</Text>
+              {hunkEntry.blocks.map((block, blockIndex) => {
+                return renderBlock({
+                  block,
+                  blockIndex,
+                  renderLines: (linesBlock) => {
+                    return linesBlock.pairs.map((pairView, pairIndex) => {
+                      return renderSplitPair({ pairIndex, pairView })
+                    })
+                  },
+                })
               })}
             </View>
           )
@@ -341,11 +432,17 @@ export const DiffView = (props: DiffViewProps): JSX.Element => {
       {hunksWithGroups.map((hunkEntry, hunkIndex) => {
         return (
           <View key={`hunk-${String(hunkIndex)}`} style={styles.hunk}>
-            <Text style={[styles.hunkHeader, { color: colors.primary }]}>
-              {toDisplayContent(hunkEntry.hunk.content)}
-            </Text>
-            {hunkEntry.groups.map((group, groupIndex) => {
-              return renderLineGroup({ group, groupIndex })
+            <Text style={[styles.hunkHeader, { color: colors.primary }]}>{toDisplayContent(hunkEntry.content)}</Text>
+            {hunkEntry.blocks.map((block, blockIndex) => {
+              return renderBlock({
+                block,
+                blockIndex,
+                renderLines: (linesBlock) => {
+                  return linesBlock.groups.map((group, groupIndex) => {
+                    return renderLineGroup({ group, groupIndex })
+                  })
+                },
+              })
             })}
           </View>
         )

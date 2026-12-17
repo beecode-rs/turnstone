@@ -17,8 +17,8 @@ const CLOSE_ICON_SIZE_PX = 18
 export type OpenScreensDrawerProps = {
   isPersistent?: boolean
   onCloseFile: (params: { path: string }) => void
+  onPressClose: () => void
   onPressFile: (params: { path: string }) => void
-  onPressProjects: () => void
   onPressTree: () => void
   treeLabel: string
 }
@@ -127,33 +127,36 @@ export const OpenScreensDrawer = (props: OpenScreensDrawerProps): JSX.Element =>
     )
   }
 
-  const renderProjectsRow = (): JSX.Element => {
-    const isActive = false
-
+  const renderCloseRow = (): JSX.Element => {
     return (
-      <Pressable
-        onPress={props.onPressProjects}
-        style={[styles.row, { backgroundColor: resolveRowBackgroundColor({ isActive }) }]}
-      >
-        <Icon color={resolveRowIconColor({ isActive })} size={ROW_ICON_SIZE_PX} source="arrow-left" />
-        <Icon color={resolveRowIconColor({ isActive })} size={ROW_ICON_SIZE_PX} source="folder" />
-        <Text numberOfLines={1} style={[styles.rowLabel, { color: resolveRowLabelColor({ isActive }) }]}>
-          Projects
-        </Text>
-      </Pressable>
+      <View style={styles.closeRowWrap}>
+        <IconButton
+          icon="close"
+          iconColor={md3Theme.colors.onSurfaceVariant}
+          onPress={props.onPressClose}
+          size={CLOSE_ICON_SIZE_PX}
+          tip="Close project"
+        />
+        <Pressable onPress={props.onPressClose} style={[styles.closeRow, styles.row]}>
+          <Icon color={md3Theme.colors.onSurfaceVariant} size={ROW_ICON_SIZE_PX} source="exit-to-app" />
+          <Text numberOfLines={1} style={[styles.rowLabel, { color: md3Theme.colors.onSurface }]}>
+            Close
+          </Text>
+        </Pressable>
+      </View>
     )
   }
 
   const renderPanelContent = (): JSX.Element => {
     return (
       <SafeAreaView edges={['bottom', 'left', 'top']} style={styles.panelContent}>
+        {renderCloseRow()}
+        <View style={[styles.divider, { borderTopColor: md3Theme.colors.outlineVariant }]} />
         <ScrollView style={styles.list}>
           <Text style={[styles.header, { color: md3Theme.colors.onSurfaceVariant }]}>Open screens</Text>
           {renderTreeRowSection()}
           {openFilePaths.map(renderFileRow)}
         </ScrollView>
-        <View style={[styles.divider, { borderTopColor: md3Theme.colors.outlineVariant }]} />
-        <View style={styles.projectsFooter}>{renderProjectsRow()}</View>
       </SafeAreaView>
     )
   }
@@ -189,6 +192,16 @@ export const OpenScreensDrawer = (props: OpenScreensDrawerProps): JSX.Element =>
 }
 
 const styles = StyleSheet.create({
+  closeRow: {
+    flex: 1,
+    paddingHorizontal: 2,
+  },
+  closeRowWrap: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    paddingLeft: 2,
+    paddingTop: 8,
+  },
   divider: {
     borderTopWidth: StyleSheet.hairlineWidth,
     marginVertical: 8,
@@ -222,9 +235,6 @@ const styles = StyleSheet.create({
   persistentPanel: {
     borderRightWidth: StyleSheet.hairlineWidth,
     width: 280,
-  },
-  projectsFooter: {
-    paddingBottom: 8,
   },
   row: {
     alignItems: 'center',

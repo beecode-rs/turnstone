@@ -3,7 +3,6 @@ import { type JSX } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Badge, type MD3Theme } from 'react-native-paper'
 
-import { GitStatusChangeTypeMapper } from '#src/business/enum/git-status-change-type-mapper-enum'
 import { type GitChangeTreeRow } from '#src/business/model/git-change-tree'
 import { type GitStatusChange } from '#src/business/model/git-status'
 import {
@@ -17,6 +16,7 @@ import { useTreeDensity } from '#src/ui-component/tree/tree-density-context'
 import { TREE_DENSITY_METRICS } from '#src/ui-component/tree/tree-density-metrics'
 import { fileIconUtil } from '#src/util/file-icon-util'
 import { gitStatusBadgeUtil } from '#src/util/git-status-badge-util'
+import { gitTreeStatusUtil } from '#src/util/git-tree-status-util'
 
 const isFolderEntry = (row: GitChangeTreeRow): boolean => {
   return row.isDir || row.name.endsWith('/')
@@ -28,14 +28,12 @@ const resolveNameStyle = (params: {
   treeStatusColors: TreeStatusColors
 }): TreeStatusStyle => {
   const { change, md3Theme, treeStatusColors } = params
-  if (change === null || change.type === GitStatusChangeTypeMapper.IGNORED) {
+  const statusKind = gitTreeStatusUtil.toChangeStatusKind({ change })
+  if (statusKind === null) {
     return { color: md3Theme.colors.onSurface, fontWeight: '400' }
   }
-  if (change.type === GitStatusChangeTypeMapper.UNTRACKED) {
-    return treeStatusColors.untracked
-  }
 
-  return treeStatusColors.changed
+  return treeStatusColors[statusKind]
 }
 
 export type ChangedFileTreeRowProps = {

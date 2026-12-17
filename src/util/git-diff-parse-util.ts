@@ -43,12 +43,30 @@ export type GitDiffParseWordPart = {
   value: string
 }
 
+type HunkLineCounts = {
+  newLines: number
+  oldLines: number
+}
+
 type NumstatWalkState = {
   entries: GitDiffParseNumstatEntry[]
   renameEntry: GitDiffParseNumstatEntry | null
 }
 
 const gitDiffParseUtil = {
+  _applyHunkLineCount(params: { change: parseDiff.Change; counts: HunkLineCounts }): HunkLineCounts {
+    const { change, counts } = params
+    if (change.content === constant.gitDiff.noNewlineMarker) {
+      return counts
+    }
+    const isOnNewSide = change.type === 'normal' || change.type === 'add'
+    const isOnOldSide = change.type === 'normal' || change.type === 'del'
+
+    return {
+      newLines: counts.newLines + Number(isOnNewSide),
+      oldLines: counts.oldLines + Number(isOnOldSide),
+    }
+  },
   _applyNumstatChunk(params: { chunk: string; state: NumstatWalkState }): NumstatWalkState {
     const { chunk, state } = params
     const match = constant.gitDiff.numstatRecordRegex.exec(chunk)
@@ -84,6 +102,17 @@ const gitDiffParseUtil = {
     renameEntry.path = chunk
 
     return { entries: state.entries, renameEntry: null }
+  },
+  _isHunkTruncated(params: { hunk: parseDiff.Chunk }): boolean {
+    const { hunk } = params
+    const lineCounts = hunk.changes.reduce<HunkLineCounts>(
+      (counts, change) => {
+        return gitDiffParseUtil._applyHunkLineCount({ change, counts })
+      },
+      { oldLines: 0, newLines: 0 },
+    )
+
+    return hunk.oldLines !== lineCounts.oldLines || hunk.newLines !== lineCounts.newLines
   },
   _toAddedHunks(params: { changes: GitDiffParseLineChange[] }): GitDiffParseHunk[] {
     const { changes } = params
@@ -159,6 +188,10 @@ const gitDiffParseUtil = {
     const { diffText } = params
 
     return parseDiff(diffText).map((file: parseDiff.File): GitDiffParseFilePatch => {
+      const isTruncated = file.chunks.some((chunk: parseDiff.Chunk): boolean => {
+        return gitDiffParseUtil._isHunkTruncated({ hunk: chunk })
+      })
+
       return {
         additions: file.additions,
         deletions: file.deletions,
@@ -182,6 +215,7 @@ const gitDiffParseUtil = {
             oldStart: chunk.oldStart,
           }
         }),
+        isTruncated,
         to: file.to ?? null,
       }
     })

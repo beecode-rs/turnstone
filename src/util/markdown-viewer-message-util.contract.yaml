@@ -1,0 +1,80 @@
+subject: markdownViewerMessageUtil
+module: ./markdown-viewer-message-util.ts
+subjectType: function
+methods:
+  isRecord:
+    terms:
+      - params: [null]
+        result: false
+      - params: ['text']
+        result: false
+      - params: [[1, 2]]
+        result: false
+      - params: [{ type: pull-down }]
+        result: true
+  parseMessageOut:
+    terms:
+      - params:
+          - raw: null
+        result: !undefined
+      - params:
+          - raw: 42
+        result: !undefined
+      - params:
+          - raw: { type: pull-down }
+        result: { type: pull-down }
+  parseMessageOutText:
+    terms:
+      - params:
+          - text: ''
+        result: !undefined
+      - params:
+          - text: '{not json'
+        result: !undefined
+      - params:
+          - text: '"just a string"'
+        result: !undefined
+      - params:
+          - text: '{"href":"docs/a.md","type":"link-press","extra":true}'
+        result: { href: docs/a.md, type: link-press }
+  resolveMessageOut:
+    terms:
+      - params:
+          - fields: {}
+        result: !undefined
+      - params:
+          - fields: { type: unknown-type }
+        result: !undefined
+      - params:
+          - fields: { blockIndex: 2, type: code-block-press }
+        result: { blockIndex: 2, type: code-block-press }
+      - params:
+          - fields: { blockIndex: -1, type: code-block-press }
+        result: !undefined
+      - params:
+          - fields: { blockIndex: 1.5, type: code-block-press }
+        result: !undefined
+      - params:
+          - fields: { blockIndex: '2', type: code-block-press }
+        result: !undefined
+      - params:
+          - fields: { imageId: '3:1', src: ./img/logo.png, type: image-request }
+        result: { imageId: '3:1', src: ./img/logo.png, type: image-request }
+      - params:
+          - fields: { imageId: 7, src: ./img/logo.png, type: image-request }
+        result: !undefined
+      - params:
+          - fields: { href: 'https://example.com', type: link-press }
+        result: { href: 'https://example.com', type: link-press }
+      - params:
+          - fields: { type: link-press }
+        result: !undefined
+      - params:
+          - fields: { type: pull-down }
+        result: { type: pull-down }
+      - params:
+          - fields: { isActive: true, type: selection-change }
+        result: { isActive: true, type: selection-change }
+      - params:
+          - fields: { isActive: 'yes', type: selection-change }
+        result: !undefined

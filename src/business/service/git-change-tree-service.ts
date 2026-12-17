@@ -1,5 +1,6 @@
 import { type GitChangeTreeRow } from '#src/business/model/git-change-tree'
 import { type GitStatusChange } from '#src/business/model/git-status'
+import { gitTreeStatusUtil } from '#src/util/git-tree-status-util'
 import { naturalSortUtil } from '#src/util/natural-sort-util'
 
 type GitChangeTreeNode = {
@@ -41,7 +42,8 @@ export class GitChangeTreeService {
     node: GitChangeTreeNode
   }): GitChangeTreeRow[] {
     return this._sortNodes({ nodes: params.node.children }).reduce<GitChangeTreeRow[]>((rows, child) => {
-      const row = this._toRow({ depth: params.depth, expandedPaths: params.expandedPaths, node: child })
+      const node = this._toCompactedNode({ node: child })
+      const row = this._toRow({ depth: params.depth, expandedPaths: params.expandedPaths, node })
       if (!row.isExpanded) {
         return [...rows, row]
       }
@@ -49,7 +51,7 @@ export class GitChangeTreeService {
       return [
         ...rows,
         row,
-        ...this._collectRows({ depth: params.depth + 1, expandedPaths: params.expandedPaths, node: child }),
+        ...this._collectRows({ depth: params.depth + 1, expandedPaths: params.expandedPaths, node }),
       ]
     }, [])
   }
@@ -76,6 +78,22 @@ export class GitChangeTreeService {
     })
   }
 
+  protected _hasSingleFolderChild(params: { node: GitChangeTreeNode }): boolean {
+    const { node } = params
+    const [onlyChild] = node.children
+
+    return node.children.length === 1 && this._isFolderEntry({ node: onlyChild })
+  }
+
+  protected _isFolderEntry(params: { node: GitChangeTreeNode }): boolean {
+    const { node } = params
+    if (node.isDir) {
+      return true
+    }
+
+    return node.change !== null && gitTreeStatusUtil.isUntrackedFolder({ change: node.change })
+  }
+
   protected _joinPath(params: { parentPath: string; segment: string }): string {
     if (params.parentPath === '') {
       return params.segment
@@ -92,6 +110,17 @@ export class GitChangeTreeService {
     })
 
     return sortedNodes
+  }
+
+  protected _toCompactedNode(params: { node: GitChangeTreeNode }): GitChangeTreeNode {
+    const { node } = params
+    if (!node.isDir || !this._hasSingleFolderChild({ node })) {
+      return node
+    }
+    const [folderChild] = node.children
+    const compactedChild = this._toCompactedNode({ node: folderChild })
+
+    return { ...compactedChild, name: this._joinPath({ parentPath: node.name, segment: compactedChild.name }) }
   }
 
   protected _toDirNode(params: { name: string; path: string }): GitChangeTreeNode {

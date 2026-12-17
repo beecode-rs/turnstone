@@ -1,0 +1,534 @@
+subject: DiffCollapseUtil
+module: ./diff-collapse-util.ts
+subjectType: class
+constructor:
+  terms:
+    - params:
+        - {}
+      result: {}
+methods:
+  toCollapsedHunks:
+    terms:
+      # Zero: no hunks yields no collapsed hunks
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks: []
+            revealedLinesByKey: {}
+        result: []
+      # One: an all-added hunk has no unchanged run, so it stays a single lines block
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks:
+              - changes:
+                  - { content: one, type: add }
+                  - { content: two, type: add }
+                content: '@@ -0,0 +1,2 @@'
+            revealedLinesByKey: {}
+        result:
+          - blocks:
+              - changes:
+                  - { content: one, type: add }
+                  - { content: two, type: add }
+                type: lines
+            content: '@@ -0,0 +1,2 @@'
+      # Many: unchanged lines between two changes sit behind two bars, one for each neighbouring change
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks: &middleHunks
+              - changes:
+                  - { content: old, type: del }
+                  - { content: m1, type: normal }
+                  - { content: m2, type: normal }
+                  - { content: m3, type: normal }
+                  - { content: m4, type: normal }
+                  - { content: m5, type: normal }
+                  - { content: m6, type: normal }
+                  - { content: m7, type: normal }
+                  - { content: m8, type: normal }
+                  - { content: m9, type: normal }
+                  - { content: m10, type: normal }
+                  - { content: m11, type: normal }
+                  - { content: m12, type: normal }
+                  - { content: m13, type: normal }
+                  - { content: m14, type: normal }
+                  - { content: new, type: add }
+                content: '@@ -1,16 +1,16 @@'
+            revealedLinesByKey: {}
+        result: &middleCollapsed
+          - blocks:
+              - changes:
+                  - { content: old, type: del }
+                type: lines
+              - bars:
+                  - direction: down
+                    label: Show 10 of 14 hidden lines
+                    nextRevealedLines: 10
+                  - direction: up
+                    label: Show 10 of 14 hidden lines
+                    nextRevealedLines: 10
+                hiddenLines: 14
+                key: '0:1'
+                type: gap
+              - changes:
+                  - { content: new, type: add }
+                type: lines
+            content: '@@ -1,16 +1,16 @@'
+      # The down bar reveals the lines that follow the change above, they show up above the bar
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks: *middleHunks
+            revealedLinesByKey:
+              '0:1': { down: 10, up: 0 }
+        result: &middleDownCollapsed
+          - blocks:
+              - changes:
+                  - { content: old, type: del }
+                  - { content: m1, type: normal }
+                  - { content: m2, type: normal }
+                  - { content: m3, type: normal }
+                  - { content: m4, type: normal }
+                  - { content: m5, type: normal }
+                  - { content: m6, type: normal }
+                  - { content: m7, type: normal }
+                  - { content: m8, type: normal }
+                  - { content: m9, type: normal }
+                  - { content: m10, type: normal }
+                type: lines
+              - bars:
+                  - direction: down
+                    label: Show 4 hidden lines
+                    nextRevealedLines: 14
+                  - direction: up
+                    label: Show 4 hidden lines
+                    nextRevealedLines: 4
+                hiddenLines: 4
+                key: '0:1'
+                type: gap
+              - changes:
+                  - { content: new, type: add }
+                type: lines
+            content: '@@ -1,16 +1,16 @@'
+      # The up bar reveals the lines that precede the change below, they show up below the bar
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks: *middleHunks
+            revealedLinesByKey:
+              '0:1': { down: 0, up: 10 }
+        result:
+          - blocks:
+              - changes:
+                  - { content: old, type: del }
+                type: lines
+              - bars:
+                  - direction: down
+                    label: Show 4 hidden lines
+                    nextRevealedLines: 4
+                  - direction: up
+                    label: Show 4 hidden lines
+                    nextRevealedLines: 14
+                hiddenLines: 4
+                key: '0:1'
+                type: gap
+              - changes:
+                  - { content: m5, type: normal }
+                  - { content: m6, type: normal }
+                  - { content: m7, type: normal }
+                  - { content: m8, type: normal }
+                  - { content: m9, type: normal }
+                  - { content: m10, type: normal }
+                  - { content: m11, type: normal }
+                  - { content: m12, type: normal }
+                  - { content: m13, type: normal }
+                  - { content: m14, type: normal }
+                  - { content: new, type: add }
+                type: lines
+            content: '@@ -1,16 +1,16 @@'
+      # Both bars share one pool of hidden lines, each press takes its lines from its own side
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks: *middleHunks
+            revealedLinesByKey:
+              '0:1': { down: 10, up: 2 }
+        result: &middleBothCollapsed
+          - blocks:
+              - changes:
+                  - { content: old, type: del }
+                  - { content: m1, type: normal }
+                  - { content: m2, type: normal }
+                  - { content: m3, type: normal }
+                  - { content: m4, type: normal }
+                  - { content: m5, type: normal }
+                  - { content: m6, type: normal }
+                  - { content: m7, type: normal }
+                  - { content: m8, type: normal }
+                  - { content: m9, type: normal }
+                  - { content: m10, type: normal }
+                type: lines
+              - bars:
+                  - direction: down
+                    label: Show 2 hidden lines
+                    nextRevealedLines: 12
+                  - direction: up
+                    label: Show 2 hidden lines
+                    nextRevealedLines: 4
+                hiddenLines: 2
+                key: '0:1'
+                type: gap
+              - changes:
+                  - { content: m13, type: normal }
+                  - { content: m14, type: normal }
+                  - { content: new, type: add }
+                type: lines
+            content: '@@ -1,16 +1,16 @@'
+      # A fully revealed gap disappears and its neighbours merge into one lines block
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks: *middleHunks
+            revealedLinesByKey:
+              '0:1': { down: 14, up: 0 }
+        result: &middleRevealed
+          - blocks:
+              - changes:
+                  - { content: old, type: del }
+                  - { content: m1, type: normal }
+                  - { content: m2, type: normal }
+                  - { content: m3, type: normal }
+                  - { content: m4, type: normal }
+                  - { content: m5, type: normal }
+                  - { content: m6, type: normal }
+                  - { content: m7, type: normal }
+                  - { content: m8, type: normal }
+                  - { content: m9, type: normal }
+                  - { content: m10, type: normal }
+                  - { content: m11, type: normal }
+                  - { content: m12, type: normal }
+                  - { content: m13, type: normal }
+                  - { content: m14, type: normal }
+                  - { content: new, type: add }
+                type: lines
+            content: '@@ -1,16 +1,16 @@'
+      # Oops: more revealed lines than the gap holds is clamped to the whole gap
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks: *middleHunks
+            revealedLinesByKey:
+              '0:1': { down: 99, up: 99 }
+        result: *middleRevealed
+      # Top of the file: lines before the first change have no change above, so only the up bar shows
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks: &topHunks
+              - changes:
+                  - { content: t1, type: normal }
+                  - { content: t2, type: normal }
+                  - { content: t3, type: normal }
+                  - { content: t4, type: normal }
+                  - { content: t5, type: normal }
+                  - { content: t6, type: normal }
+                  - { content: t7, type: normal }
+                  - { content: t8, type: normal }
+                  - { content: t9, type: normal }
+                  - { content: t10, type: normal }
+                  - { content: t11, type: normal }
+                  - { content: t12, type: normal }
+                  - { content: t13, type: normal }
+                  - { content: t14, type: normal }
+                  - { content: added, type: add }
+                content: '@@ -1,15 +1,15 @@'
+            revealedLinesByKey: {}
+        result: &topCollapsed
+          - blocks:
+              - bars:
+                  - direction: up
+                    label: Show 10 of 14 hidden lines
+                    nextRevealedLines: 10
+                hiddenLines: 14
+                key: '0:0'
+                type: gap
+              - changes:
+                  - { content: added, type: add }
+                type: lines
+            content: '@@ -1,15 +1,15 @@'
+      # Top of the file: the up bar reveals the lines closest to the change, the bar stays above them
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks: *topHunks
+            revealedLinesByKey:
+              '0:0': { down: 0, up: 10 }
+        result:
+          - blocks:
+              - bars:
+                  - direction: up
+                    label: Show 4 hidden lines
+                    nextRevealedLines: 14
+                hiddenLines: 4
+                key: '0:0'
+                type: gap
+              - changes:
+                  - { content: t5, type: normal }
+                  - { content: t6, type: normal }
+                  - { content: t7, type: normal }
+                  - { content: t8, type: normal }
+                  - { content: t9, type: normal }
+                  - { content: t10, type: normal }
+                  - { content: t11, type: normal }
+                  - { content: t12, type: normal }
+                  - { content: t13, type: normal }
+                  - { content: t14, type: normal }
+                  - { content: added, type: add }
+                type: lines
+            content: '@@ -1,15 +1,15 @@'
+      # Bottom of the file: lines after the last change have no change below, so only the down bar shows
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks: &bottomHunks
+              - changes:
+                  - { content: removed, type: del }
+                  - { content: b1, type: normal }
+                  - { content: b2, type: normal }
+                  - { content: b3, type: normal }
+                  - { content: b4, type: normal }
+                  - { content: b5, type: normal }
+                  - { content: b6, type: normal }
+                  - { content: b7, type: normal }
+                  - { content: b8, type: normal }
+                  - { content: b9, type: normal }
+                  - { content: b10, type: normal }
+                  - { content: b11, type: normal }
+                  - { content: b12, type: normal }
+                  - { content: b13, type: normal }
+                  - { content: b14, type: normal }
+                content: '@@ -1,15 +1,14 @@'
+            revealedLinesByKey: {}
+        result: &bottomCollapsed
+          - blocks:
+              - changes:
+                  - { content: removed, type: del }
+                type: lines
+              - bars:
+                  - direction: down
+                    label: Show 10 of 14 hidden lines
+                    nextRevealedLines: 10
+                hiddenLines: 14
+                key: '0:1'
+                type: gap
+            content: '@@ -1,15 +1,14 @@'
+      # Bottom of the file: the down bar reveals the lines closest to the change, the bar stays below them
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks: *bottomHunks
+            revealedLinesByKey:
+              '0:1': { down: 4, up: 0 }
+        result:
+          - blocks:
+              - changes:
+                  - { content: removed, type: del }
+                  - { content: b1, type: normal }
+                  - { content: b2, type: normal }
+                  - { content: b3, type: normal }
+                  - { content: b4, type: normal }
+                type: lines
+              - bars:
+                  - direction: down
+                    label: Show 10 hidden lines
+                    nextRevealedLines: 14
+                hiddenLines: 10
+                key: '0:1'
+                type: gap
+            content: '@@ -1,15 +1,14 @@'
+      # Adjacent changes have nothing to hide between them
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks:
+              - changes:
+                  - { content: old, type: del }
+                  - { content: new, type: add }
+                content: '@@ -1,2 +1,2 @@'
+            revealedLinesByKey: {}
+        result:
+          - blocks:
+              - changes:
+                  - { content: old, type: del }
+                  - { content: new, type: add }
+                type: lines
+            content: '@@ -1,2 +1,2 @@'
+      # A single hidden line is claimed by both bars and names itself in the singular
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks:
+              - changes:
+                  - { content: old, type: del }
+                  - { content: m1, type: normal }
+                  - { content: new, type: add }
+                content: '@@ -1,2 +1,2 @@'
+            revealedLinesByKey: {}
+        result:
+          - blocks:
+              - changes:
+                  - { content: old, type: del }
+                type: lines
+              - bars:
+                  - direction: down
+                    label: Show 1 hidden line
+                    nextRevealedLines: 1
+                  - direction: up
+                    label: Show 1 hidden line
+                    nextRevealedLines: 1
+                hiddenLines: 1
+                key: '0:1'
+                type: gap
+              - changes:
+                  - { content: new, type: add }
+                type: lines
+            content: '@@ -1,2 +1,2 @@'
+      # A hunk without any change has no bar to offer, so its lines stay visible
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks:
+              - changes:
+                  - { content: n1, type: normal }
+                  - { content: n2, type: normal }
+                  - { content: n3, type: normal }
+                content: '@@ -1,3 +1,3 @@'
+            revealedLinesByKey: {}
+        result:
+          - blocks:
+              - changes:
+                  - { content: n1, type: normal }
+                  - { content: n2, type: normal }
+                  - { content: n3, type: normal }
+                type: lines
+            content: '@@ -1,3 +1,3 @@'
+      # Keys carry the hunk index, so the same position in two hunks stays two gaps
+      - constructorParams:
+          - {}
+        params:
+          - expandLines: 10
+            hunks:
+              - changes:
+                  - { content: n1, type: normal }
+                  - { content: n2, type: normal }
+                  - { content: removed, type: del }
+                content: '@@ -1,3 +1,2 @@'
+              - changes:
+                  - { content: n1, type: normal }
+                  - { content: n2, type: normal }
+                  - { content: removed, type: del }
+                content: '@@ -10,3 +9,2 @@'
+            revealedLinesByKey: {}
+        result:
+          - blocks:
+              - bars:
+                  - direction: up
+                    label: Show 2 hidden lines
+                    nextRevealedLines: 2
+                hiddenLines: 2
+                key: '0:0'
+                type: gap
+              - changes:
+                  - { content: removed, type: del }
+                type: lines
+            content: '@@ -1,3 +1,2 @@'
+          - blocks:
+              - bars:
+                  - direction: up
+                    label: Show 2 hidden lines
+                    nextRevealedLines: 2
+                hiddenLines: 2
+                key: '1:0'
+                type: gap
+              - changes:
+                  - { content: removed, type: del }
+                type: lines
+            content: '@@ -10,3 +9,2 @@'
+  toExpandedLinesByKey:
+    terms:
+      # Zero: nothing to expand returns the revealed lines untouched
+      - constructorParams:
+          - {}
+        params:
+          - collapsedHunks: []
+            revealedLinesByKey: {}
+        result: {}
+      # Many: every gap takes all of its hidden lines
+      - constructorParams:
+          - {}
+        params:
+          - collapsedHunks: *middleCollapsed
+            revealedLinesByKey: {}
+        result:
+          '0:1': { down: 14, up: 0 }
+      # A partly revealed gap keeps the lines it already shows and takes the rest
+      - constructorParams:
+          - {}
+        params:
+          - collapsedHunks: *middleDownCollapsed
+            revealedLinesByKey:
+              '0:1': { down: 10, up: 0 }
+              '9:9': { down: 1, up: 2 }
+        result:
+          '0:1': { down: 14, up: 0 }
+          '9:9': { down: 1, up: 2 }
+      # A gap with lines revealed on each side keeps both sides and takes the rest
+      - constructorParams:
+          - {}
+        params:
+          - collapsedHunks: *middleBothCollapsed
+            revealedLinesByKey:
+              '0:1': { down: 10, up: 2 }
+        result:
+          '0:1': { down: 12, up: 2 }
+  toHiddenLinesCount:
+    terms:
+      # Zero: no hunks hides nothing
+      - constructorParams:
+          - {}
+        params:
+          - collapsedHunks: []
+        result: 0
+      # Many: two bars share one pool, so it is counted once
+      - constructorParams:
+          - {}
+        params:
+          - collapsedHunks: *middleCollapsed
+        result: 14
+      - constructorParams:
+          - {}
+        params:
+          - collapsedHunks: *middleRevealed
+        result: 0
+      - constructorParams:
+          - {}
+        params:
+          - collapsedHunks: *topCollapsed
+        result: 14

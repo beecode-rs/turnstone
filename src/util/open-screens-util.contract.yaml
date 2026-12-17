@@ -158,6 +158,60 @@ methods:
           activeFilePath: /srv/app/b.ts
           isDrawerOpen: false
           openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+      - params:
+          - projectId: project-a
+            record:
+              activeFilePath: /srv/app/a.ts
+              openFilePaths: ['/srv/app/a.ts']
+              projectId: project-a
+        result:
+          activeFilePath: /srv/app/a.ts
+          isDrawerOpen: false
+          openFilePaths: ['/srv/app/a.ts']
+      - params:
+          - projectId: project-a
+            record:
+              activeFilePath: /srv/app/c.ts
+              openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts', '/srv/app/c.ts']
+              projectId: project-a
+        result:
+          activeFilePath: /srv/app/c.ts
+          isDrawerOpen: false
+          openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts', '/srv/app/c.ts']
+      - params:
+          - projectId: project-b
+            record:
+              activeFilePath: /srv/app/b.ts
+              openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+              projectId: project-a
+        result:
+          activeFilePath: null
+          isDrawerOpen: false
+          openFilePaths: []
+      - params:
+          - projectId: project-b
+        result:
+          activeFilePath: null
+          isDrawerOpen: false
+          openFilePaths: []
+      - params:
+          - projectId: project-a
+            record:
+              activeFilePath: /srv/app/a.ts
+              openFilePaths: ['/srv/app/a.ts']
+        result:
+          activeFilePath: null
+          isDrawerOpen: false
+          openFilePaths: []
+      - params:
+          - record:
+              activeFilePath: /srv/app/a.ts
+              openFilePaths: ['/srv/app/a.ts']
+              projectId: project-a
+        result:
+          activeFilePath: null
+          isDrawerOpen: false
+          openFilePaths: []
   toRecord:
     terms:
       - params:
@@ -184,3 +238,13 @@ methods:
         result:
           activeFilePath: /srv/app/b.ts
           openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+      - params:
+          - projectId: project-a
+            state:
+              activeFilePath: /srv/app/b.ts
+              isDrawerOpen: true
+              openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+        result:
+          activeFilePath: /srv/app/b.ts
+          openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+          projectId: project-a

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { type GitDiffModeMapper } from '#src/business/enum/git-diff-mode-mapper-enum'
-import { type GitDiffScopeMapper } from '#src/business/enum/git-diff-scope-mapper-enum'
 import { type GitDiffFilePatch } from '#src/business/model/git-diff'
 import { type GitStatusChange } from '#src/business/model/git-status'
 import { gitScreenUseCase } from '#src/business/use-case/git-screen-use-case'
@@ -25,12 +24,11 @@ const resolveErrorMessage = (error: unknown): string => {
 export const useGitFilePatch = (props: {
   change: GitStatusChange
   diffMode: GitDiffModeMapper
-  diffScope: GitDiffScopeMapper
   hostId: string
   refreshToken: number
   repoRoot: string
 }): GitFilePatchResult => {
-  const { change, diffMode, diffScope, hostId, refreshToken, repoRoot } = props
+  const { change, diffMode, hostId, refreshToken, repoRoot } = props
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [patch, setPatch] = useState<GitDiffFilePatch | null>(null)
@@ -43,7 +41,7 @@ export const useGitFilePatch = (props: {
       return
     }
     const cancelState = { isCancelled: false }
-    const patchKey = `${hostId}:${diffMode}:${diffScope}:${repoRoot}:${change.path}`
+    const patchKey = `${hostId}:${diffMode}:${repoRoot}:${change.path}`
     const isSamePatch = loadedKeyRef.current === patchKey
     loadedKeyRef.current = patchKey
 
@@ -55,7 +53,7 @@ export const useGitFilePatch = (props: {
     void serverConnectUseCase
       .getTransport({ hostId })
       .then((transport) => {
-        return gitScreenUseCase.loadFilePatch({ change, diffMode, diffScope, repoRoot, transport })
+        return gitScreenUseCase.loadExpandableFilePatch({ change, diffMode, repoRoot, transport })
       })
       .then((nextPatch) => {
         if (cancelState.isCancelled) {
@@ -79,7 +77,7 @@ export const useGitFilePatch = (props: {
     return () => {
       cancelState.isCancelled = true
     }
-  }, [change.path, change.type, diffMode, diffScope, hostId, refreshToken, repoRoot])
+  }, [change.path, change.type, diffMode, hostId, refreshToken, repoRoot])
 
   return { errorMessage, isLoading, patch }
 }

@@ -24,3 +24,32 @@ methods:
         params:
           - scope: bogus
         error: Unsupported git diff scope
+  _isExpandable:
+    terms:
+      - constructorParams:
+          - {}
+        params:
+          - patch: null
+        result: true
+      - constructorParams:
+          - {}
+        params:
+          - patch:
+              additions: 0
+              deletions: 0
+              from: null
+              hunks: []
+              isTruncated: false
+              to: src/app.ts
+        result: true
+      - constructorParams:
+          - {}
+        params:
+          - patch:
+              additions: 0
+              deletions: 0
+              from: null
+              hunks: []
+              isTruncated: true
+              to: src/app.ts
+        result: false

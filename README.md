@@ -128,10 +128,10 @@ Requires [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io).
 git clone https://github.com/beecode-rs/turnstone.git
 cd turnstone
 pnpm install
-pnpm android-rebuild && pnpm android-release
+pnpm android-rebuild && pnpm android-install
 ```
 
-`pnpm android-rebuild && pnpm android-release` builds and installs a dev client on a connected Android device or emulator; `pnpm android` / `pnpm start` then start the Metro dev server, and `pnpm android-install` re-installs the last built debug APK after an uninstall. The full development setup lives in [resource/docs/development.md](resource/docs/development.md).
+`pnpm android-rebuild && pnpm android-install` builds a development client and installs it on a connected Android device or emulator (it appears as "Turnstone (dev)", next to a release install); `pnpm android` / `pnpm start` then start the Metro dev server. `pnpm android-release` builds and installs a local release variant instead. The full development setup lives in [resource/docs/development.md](resource/docs/development.md).
 
 ## Getting started
 

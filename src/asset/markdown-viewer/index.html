@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no" />
+    <style>
+      :root {
+        --ts-background: transparent;
+        --ts-border: #d0d7de;
+        --ts-card: #f6f8fa;
+        --ts-font-size: 15px;
+        --ts-heading-scale: 1;
+        --ts-line-height: 22px;
+        --ts-padding-horizontal: 16px;
+        --ts-padding-vertical: 16px;
+        --ts-primary: #0969da;
+        --ts-text: #1f2328;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        background: var(--ts-background);
+        color: var(--ts-text);
+        margin: 0;
+        padding: 0;
+        width: 100%;
+      }
+      body {
+        font-family: 'TurnstoneInter', sans-serif;
+        font-size: var(--ts-font-size);
+        line-height: var(--ts-line-height);
+        overflow-wrap: break-word;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-text-size-adjust: 100%;
+      }
+      #ts-markdown {
+        padding: var(--ts-padding-vertical) var(--ts-padding-horizontal);
+      }
+      #ts-markdown > :first-child {
+        margin-top: 0;
+      }
+      p,
+      ul,
+      ol,
+      dl,
+      blockquote,
+      pre,
+      table,
+      .ts-diagram {
+        margin: 0 0 12px;
+      }
+      ul,
+      ol {
+        padding-left: 1.6em;
+      }
+      li > ul,
+      li > ol {
+        margin-bottom: 0;
+      }
+      li > p {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3,
+      h4,
+      h5,
+      h6 {
+        font-weight: 700;
+      }
+      h1 {
+        font-size: calc(32px * var(--ts-heading-scale));
+        line-height: calc(38px * var(--ts-heading-scale));
+        margin: 20px 0 8px;
+      }
+      h2 {
+        font-size: calc(24px * var(--ts-heading-scale));
+        line-height: calc(30px * var(--ts-heading-scale));
+        margin: 16px 0 6px;
+      }
+      h3 {
+        font-size: calc(18px * var(--ts-heading-scale));
+        line-height: calc(24px * var(--ts-heading-scale));
+        margin: 12px 0 4px;
+      }
+      h4 {
+        font-size: calc(16px * var(--ts-heading-scale));
+        line-height: calc(22px * var(--ts-heading-scale));
+        margin: 12px 0 4px;
+      }
+      h5 {
+        font-size: calc(13px * var(--ts-heading-scale));
+        line-height: calc(18px * var(--ts-heading-scale));
+        margin: 10px 0 2px;
+      }
+      h6 {
+        font-size: calc(11px * var(--ts-heading-scale));
+        line-height: calc(16px * var(--ts-heading-scale));
+        margin: 10px 0 2px;
+      }
+      a {
+        color: var(--ts-primary);
+      }
+      em {
+        font-style: italic;
+      }
+      code {
+        font-family: 'TurnstoneMono', monospace;
+        font-size: 0.9em;
+      }
+      pre {
+        background: var(--ts-card);
+        border: 1px solid var(--ts-border);
+        border-radius: 4px;
+        overflow-x: auto;
+        padding: 8px;
+      }
+      pre code {
+        tab-size: 4;
+        white-space: pre;
+      }
+      blockquote {
+        border-left: 3px solid var(--ts-border);
+        margin-left: 0;
+        padding-left: 12px;
+      }
+      blockquote > :last-child {
+        margin-bottom: 0;
+      }
+      hr {
+        border: none;
+        border-top: 1px solid var(--ts-border);
+        margin: 16px 0;
+      }
+      table {
+        border-collapse: collapse;
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+      }
+      th,
+      td {
+        border: 1px solid var(--ts-border);
+        padding: 4px 8px;
+      }
+      th {
+        font-weight: 700;
+      }
+      img {
+        height: auto;
+        max-width: 100%;
+      }
+      li[data-task-checked] {
+        list-style: none;
+      }
+      li[data-task-checked]::before {
+        content: '\2610';
+        display: inline-block;
+        margin-left: -1.4em;
+        width: 1.4em;
+      }
+      li[data-task-checked='true']::before {
+        content: '\2611';
+      }
+      li[data-task-checked='true'] {
+        opacity: 0.6;
+      }
+      .ts-diagram svg,
+      .ts-diagram img {
+        display: block;
+        height: auto;
+        max-width: 100%;
+      }
+      #ts-footer {
+        font-size: 12px;
+        opacity: 0.6;
+        padding: 0 var(--ts-padding-horizontal) var(--ts-padding-vertical);
+      }
+      #ts-footer:empty {
+        display: none;
+      }
+    </style>
+    <style id="turnstone-font">
+      /*__VIEWER_FONT_CSS__*/
+    </style>
+    <style id="turnstone-theme-dark">
+      /*__THEME_DARK__*/
+    </style>
+    <style id="turnstone-theme-light" disabled>
+      /*__THEME_LIGHT__*/
+    </style>
+  </head>
+  <body class="theme-light">
+    <div id="ts-markdown"></div>
+    <div id="ts-footer"></div>
+    <script>
+      /*__HIGHLIGHT_JS__*/
+    </script>
+    <script>
+      /*__MERMAID_JS__*/
+    </script>
+    <script>
+      ;(function () {
+        var root = document.getElementById('ts-markdown')
+        var footer = document.getElementById('ts-footer')
+        var BLOCKED_TAGS = 'script,style,iframe,frame,frameset,object,embed,link,meta,base,form'
+        var URL_ATTRIBUTES = ['href', 'src', 'xlink:href', 'action', 'formaction']
+        var UNSAFE_URL_PATTERN = /^\s*(javascript|vbscript):/i
+        var DIRECT_IMAGE_PATTERN = /^(https?:|data:)/i
+        var LANGUAGE_CLASS_PATTERN = /(?:^|\s)language-(\S+)/
+        var state = {
+          generation: 0,
+          imageCounter: 0,
+          mermaidRenderCount: 0,
+          theme: 'light',
+        }
+
+        var postMessage = function (message) {
+          if (window.ReactNativeWebView) {
+            window.ReactNativeWebView.postMessage(JSON.stringify(message))
+            return
+          }
+          if (window.parent !== window) {
+            window.parent.postMessage(message, '*')
+          }
+        }
+
+        var removeUnsafeAttributes = function (element) {
+          var attributeNames = []
+          for (var attributeIndex = 0; attributeIndex < element.attributes.length; attributeIndex += 1) {
+            attributeNames.push(element.attributes[attributeIndex].name)
+          }
+          attributeNames.forEach(function (attributeName) {
+            var lowerName = attributeName.toLowerCase()
+            if (lowerName.indexOf('on') === 0) {
+              element.removeAttribute(attributeName)
+              return
+            }
+            if (URL_ATTRIBUTES.indexOf(lowerName) !== -1 && UNSAFE_URL_PATTERN.test(element.getAttribute(attributeName))) {
+              element.removeAttribute(attributeName)
+            }
+          })
+        }
+
+        var sanitizeFragment = function (fragment) {
+          fragment.querySelectorAll(BLOCKED_TAGS).forEach(function (element) {
+            element.parentNode.removeChild(element)
+          })
+          fragment.querySelectorAll('*').forEach(removeUnsafeAttributes)
+        }
+
+        var collectImageRequests = function (fragment) {
+          var requests = []
+          fragment.querySelectorAll('img').forEach(function (image) {
+            var src = image.getAttribute('src')
+            if (!src || DIRECT_IMAGE_PATTERN.test(src)) {
+              return
+            }
+            state.imageCounter += 1
+            var imageId = state.generation + ':' + state.imageCounter
+            image.removeAttribute('src')
+            image.setAttribute('data-ts-image-id', imageId)
+            requests.push({ imageId: imageId, src: src, type: 'image-request' })
+          })
+          return requests
+        }
+
+        var resolveLanguage = function (code) {
+          var match = LANGUAGE_CLASS_PATTERN.exec(code.className)
+          return match ? match[1] : ''
+        }
+
+        var highlightCode = function (code) {
+          var language = resolveLanguage(code)
+          if (!window.hljs || language === '' || !window.hljs.getLanguage(language)) {
+            return
+          }
+          code.innerHTML = window.hljs.highlight(code.textContent, { ignoreIllegals: true, language: language }).value
+        }
+
+        var prepareFences = function (fragment) {
+          fragment.querySelectorAll('pre > code[data-block-index]').forEach(function (code) {
+            var pre = code.parentNode
+            var kind = code.getAttribute('data-fence-kind')
+            pre.setAttribute('data-ts-block-index', code.getAttribute('data-block-index'))
+            pre.setAttribute('data-ts-fence-kind', kind)
+            if (kind === 'code') {
+              pre.setAttribute('data-ts-pressable', 'true')
+              highlightCode(code)
+              return
+            }
+            if (kind === 'plantuml') {
+              pre.setAttribute('data-ts-pressable', 'true')
+            }
+          })
+        }
+
+        var slugifyHeading = function (text) {
+          return text
+            .trim()
+            .toLowerCase()
+            .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+            .replace(/\s/g, '-')
+        }
+
+        var assignHeadingIds = function () {
+          var usedSlugs = {}
+          root.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(function (heading) {
+            if (heading.id) {
+              return
+            }
+            var slug = slugifyHeading(heading.textContent || '')
+            var count = usedSlugs[slug] || 0
+            usedSlugs[slug] = count + 1
+            heading.id = count === 0 ? slug : slug + '-' + count
+          })
+        }
+
+        var removeNode = function (id) {
+          var node = document.getElementById(id)
+          if (node && node.parentNode) {
+            node.parentNode.removeChild(node)
+          }
+        }
+
+        var resolveDiagramFrame = function (pre) {
+          var sibling = pre.nextElementSibling
+          if (sibling && sibling.classList.contains('ts-diagram')) {
+            return sibling
+          }
+          var frame = document.createElement('div')
+          frame.className = 'ts-diagram'
+          frame.setAttribute('data-ts-block-index', pre.getAttribute('data-ts-block-index'))
+          pre.parentNode.insertBefore(frame, pre.nextSibling)
+          return frame
+        }
+
+        var renderMermaidBlock = function (pre, requestCount) {
+          var renderId = 'ts-mermaid-' + requestCount + '-' + pre.getAttribute('data-ts-block-index')
+          return Promise.resolve()
+            .then(function () {
+              return window.mermaid.render(renderId, pre.textContent)
+            })
+            .then(function (result) {
+              removeNode(renderId)
+              removeNode('d' + renderId)
+              if (state.mermaidRenderCount !== requestCount || !pre.isConnected) {
+                return
+              }
+              var frame = resolveDiagramFrame(pre)
+              frame.innerHTML = result.svg
+              var svg = frame.querySelector('svg')
+              if (svg) {
+                svg.removeAttribute('height')
+                svg.style.maxWidth = '100%'
+              }
+              pre.hidden = true
+            })
+            .catch(function () {
+              removeNode(renderId)
+              removeNode('d' + renderId)
+            })
+        }
+
+        var renderMermaidBlocks = function () {
+          var pres = root.querySelectorAll('pre[data-ts-fence-kind="mermaid"]')
+          if (!window.mermaid || pres.length === 0) {
+            return
+          }
+          state.mermaidRenderCount += 1
+          var requestCount = state.mermaidRenderCount
+          window.mermaid.initialize({ startOnLoad: false, theme: state.theme === 'dark' ? 'dark' : 'default' })
+          var renderChain = Promise.resolve()
+          pres.forEach(function (pre) {
+            renderChain = renderChain.then(function () {
+              return renderMermaidBlock(pre, requestCount)
+            })
+          })
+        }
+
+        var applyContent = function (message) {
+          state.generation = message.generation
+          state.imageCounter = 0
+          var template = document.createElement('template')
+          template.innerHTML = message.html
+          sanitizeFragment(template.content)
+          var imageRequests = collectImageRequests(template.content)
+          prepareFences(template.content)
+          root.replaceChildren(template.content)
+          footer.textContent = message.footerText || ''
+          assignHeadingIds()
+          imageRequests.forEach(postMessage)
+          renderMermaidBlocks()
+        }
+
+        var applyImage = function (message) {
+          var image = root.querySelector('img[data-ts-image-id="' + message.imageId + '"]')
+          if (image) {
+            image.setAttribute('src', message.source)
+          }
+        }
+
+        var applyPlantuml = function (message) {
+          var pre = root.querySelector('pre[data-ts-fence-kind="plantuml"][data-ts-block-index="' + message.blockIndex + '"]')
+          if (!pre) {
+            return
+          }
+          var frame = resolveDiagramFrame(pre)
+          frame.setAttribute('data-ts-pressable', 'true')
+          var image = document.createElement('img')
+          image.alt = 'PlantUML diagram'
+          image.onload = function () {
+            pre.hidden = true
+          }
+          image.onerror = function () {
+            frame.parentNode && frame.parentNode.removeChild(frame)
+            pre.hidden = false
+          }
+          image.src = message.source
+          frame.replaceChildren(image)
+        }
+
+        var applyAppearance = function (message) {
+          var style = document.documentElement.style
+          style.setProperty('--ts-background', message.colors.background)
+          style.setProperty('--ts-border', message.colors.border)
+          style.setProperty('--ts-card', message.colors.card)
+          style.setProperty('--ts-primary', message.colors.primary)
+          style.setProperty('--ts-text', message.colors.text)
+          style.setProperty('--ts-font-size', message.fontSizePx + 'px')
+          style.setProperty('--ts-line-height', message.lineHeightPx + 'px')
+          style.setProperty('--ts-heading-scale', String(message.headingScale))
+          style.setProperty('--ts-padding-horizontal', message.paddingHorizontal + 'px')
+          style.setProperty('--ts-padding-vertical', message.paddingVertical + 'px')
+          var isThemeChanged = state.theme !== message.theme
+          state.theme = message.theme
+          var isDark = message.theme === 'dark'
+          document.body.className = isDark ? 'theme-dark' : 'theme-light'
+          document.getElementById('turnstone-theme-dark').disabled = !isDark
+          document.getElementById('turnstone-theme-light').disabled = isDark
+          if (isThemeChanged) {
+            renderMermaidBlocks()
+          }
+        }
+
+        window.__turnstoneMarkdownReceive = function (message) {
+          if (!message) {
+            return
+          }
+          if (message.type === 'set-content') {
+            applyContent(message)
+            return
+          }
+          if (message.type === 'set-appearance') {
+            applyAppearance(message)
+            return
+          }
+          if (message.type === 'resolve-image') {
+            applyImage(message)
+            return
+          }
+          if (message.type === 'resolve-plantuml') {
+            applyPlantuml(message)
+            return
+          }
+          if (message.type === 'clear-selection') {
+            var selection = window.getSelection()
+            if (selection) {
+              selection.removeAllRanges()
+            }
+          }
+        }
+
+        window.addEventListener('message', function (event) {
+          if (event.source === window) {
+            return
+          }
+          window.__turnstoneMarkdownReceive(event.data)
+        })
+
+        var resolveScrollTop = function () {
+          var scrollingElement = document.scrollingElement || document.documentElement
+          return scrollingElement.scrollTop
+        }
+
+        var PULL_DOWN_THRESHOLD_PX = 80
+        var TAP_SLOP_PX = 12
+        var pullTracker = { isPullHandled: true, startX: 0, startY: 0 }
+        var isTapInvalidated = false
+
+        var handleTouchStart = function (event) {
+          isTapInvalidated = event.touches.length !== 1
+          pullTracker.isPullHandled = event.touches.length !== 1 || resolveScrollTop() > 0
+          if (event.touches.length !== 1) {
+            return
+          }
+          pullTracker.startX = event.touches[0].clientX
+          pullTracker.startY = event.touches[0].clientY
+        }
+
+        var handleTouchMove = function (event) {
+          if (event.touches.length !== 1) {
+            return
+          }
+          var deltaX = event.touches[0].clientX - pullTracker.startX
+          var deltaY = event.touches[0].clientY - pullTracker.startY
+          if (!isTapInvalidated && deltaX * deltaX + deltaY * deltaY > TAP_SLOP_PX * TAP_SLOP_PX) {
+            isTapInvalidated = true
+          }
+          if (pullTracker.isPullHandled || deltaY < PULL_DOWN_THRESHOLD_PX || deltaY < Math.abs(deltaX) * 2) {
+            return
+          }
+          pullTracker.isPullHandled = true
+          postMessage({ type: 'pull-down' })
+        }
+
+        var handleTouchEnd = function () {
+          pullTracker.isPullHandled = true
+        }
+
+        var scrollToAnchor = function (href) {
+          var anchorId = decodeURIComponent(href.slice(1))
+          var target = document.getElementById(anchorId) || document.getElementsByName(anchorId)[0]
+          if (target) {
+            target.scrollIntoView()
+          }
+        }
+
+        var isSelectionActive = function () {
+          var selection = window.getSelection()
+          return !!selection && !selection.isCollapsed
+        }
+
+        var handleClick = function (event) {
+          if (isTapInvalidated) {
+            isTapInvalidated = false
+            return
+          }
+          var target = event.target
+          if (!target || !target.closest) {
+            return
+          }
+          var anchor = target.closest('a[href]')
+          if (anchor) {
+            event.preventDefault()
+            var href = anchor.getAttribute('href')
+            if (href.charAt(0) === '#') {
+              scrollToAnchor(href)
+              return
+            }
+            postMessage({ href: href, type: 'link-press' })
+            return
+          }
+          if (isSelectionActive()) {
+            return
+          }
+          var pressable = target.closest('[data-ts-pressable="true"]')
+          if (pressable) {
+            postMessage({ blockIndex: Number(pressable.getAttribute('data-ts-block-index')), type: 'code-block-press' })
+          }
+        }
+
+        document.addEventListener('touchstart', handleTouchStart, { passive: true })
+        document.addEventListener('touchmove', handleTouchMove, { passive: true })
+        document.addEventListener('touchend', handleTouchEnd, { passive: true })
+        document.addEventListener('touchcancel', handleTouchEnd, { passive: true })
+        document.addEventListener('click', handleClick)
+        var isSelectionReported = false
+        document.addEventListener('selectionchange', function () {
+          var isActive = isSelectionActive()
+          if (isActive === isSelectionReported) {
+            return
+          }
+          isSelectionReported = isActive
+          postMessage({ isActive: isActive, type: 'selection-change' })
+        })
+      })()
+    </script>
+  </body>
+</html>

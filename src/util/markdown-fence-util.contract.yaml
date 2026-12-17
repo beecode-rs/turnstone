@@ -1,0 +1,96 @@
+subject: markdownFenceUtil
+module: ./markdown-fence-util.ts
+subjectType: function
+methods:
+  applyFenceAttributes:
+    terms:
+      - params:
+          - tokens: []
+        result: []
+      - params:
+          - tokens:
+              - type: paragraph_open
+                attrs: null
+                content: ''
+                info: ''
+              - type: fence
+                attrs: null
+                content: "const a = 1\n"
+                info: ts
+              - type: fence
+                attrs: [[id, first]]
+                content: "graph TD\n"
+                info: mermaid
+              - type: fence
+                attrs: null
+                content: "@startuml\n@enduml\n"
+                info: puml
+        result:
+          - type: paragraph_open
+            attrs: null
+            content: ''
+            info: ''
+          - type: fence
+            attrs: [[data-block-index, '0'], [data-fence-kind, code]]
+            content: "const a = 1\n"
+            info: ts
+          - type: fence
+            attrs: [[id, first], [data-block-index, '1'], [data-fence-kind, mermaid]]
+            content: "graph TD\n"
+            info: mermaid
+          - type: fence
+            attrs: [[data-block-index, '2'], [data-fence-kind, plantuml]]
+            content: "@startuml\n@enduml\n"
+            info: puml
+  resolveFenceKind:
+    terms:
+      - params:
+          - info: ''
+        result: code
+      - params:
+          - info: typescript
+        result: code
+      - params:
+          - info: mermaid
+        result: mermaid
+      - params:
+          - info: '  Mermaid title="flow"'
+        result: mermaid
+      - params:
+          - info: plantuml
+        result: plantuml
+      - params:
+          - info: PUML
+        result: plantuml
+      - params:
+          - info: uml
+        result: plantuml
+      - params:
+          - info: umlx
+        result: code
+  resolveFences:
+    terms:
+      - params:
+          - tokens: []
+        result: []
+      - params:
+          - tokens:
+              - type: code_block
+                attrs: null
+                content: "indented\n"
+                info: ''
+              - type: fence
+                attrs: null
+                content: "echo hi\n"
+                info: bash
+              - type: fence
+                attrs: null
+                content: "@startuml\n@enduml\n"
+                info: plantuml
+        result:
+          - info: bash
+            kind: code
+            text: "echo hi\n"
+          - info: plantuml
+            kind: plantuml
+            text: "@startuml\n@enduml\n"

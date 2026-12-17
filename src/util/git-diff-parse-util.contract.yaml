@@ -100,6 +100,7 @@ methods:
                 newStart: 1
                 oldLines: 3
                 oldStart: 1
+            isTruncated: false
             to: src/app.ts
       - params:
           - diffText: "diff --git a/new.txt b/new.txt\nnew file mode 100644\nindex 0000000..abc1234\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1,2 @@\n+one\n+two"
@@ -122,10 +123,59 @@ methods:
                 newStart: 1
                 oldLines: 0
                 oldStart: 0
+            isTruncated: false
             to: new.txt
       - params:
           - diffText: ''
         result: []
+      # Oops: output cut before the last hunk lines; the header counts expose what is missing
+      - params:
+          - diffText: "diff --git a/src/app.ts b/src/app.ts\nindex 1234567..89abcde 100644\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1,3 +1,4 @@\n const x = 1;\n-old = 2;"
+        result:
+          - additions: 0
+            deletions: 1
+            from: src/app.ts
+            hunks:
+              - changes:
+                  - content: ' const x = 1;'
+                    newLineNumber: 1
+                    oldLineNumber: 1
+                    type: normal
+                  - content: '-old = 2;'
+                    newLineNumber: null
+                    oldLineNumber: 2
+                    type: del
+                content: '@@ -1,3 +1,4 @@'
+                newLines: 4
+                newStart: 1
+                oldLines: 3
+                oldStart: 1
+            isTruncated: true
+            to: src/app.ts
+      # Missing trailing newline marker: the marker line is not counted as a hunk line
+      - params:
+          - diffText: "diff --git a/new.txt b/new.txt\nnew file mode 100644\nindex 0000000..abc1234\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1,1 @@\n+one\n\\ No newline at end of file"
+        result:
+          - additions: 1
+            deletions: 0
+            from: /dev/null
+            hunks:
+              - changes:
+                  - content: '+one'
+                    newLineNumber: 1
+                    oldLineNumber: null
+                    type: add
+                  - content: "\\ No newline at end of file"
+                    newLineNumber: 1
+                    oldLineNumber: null
+                    type: add
+                content: '@@ -0,0 +1,1 @@'
+                newLines: 1
+                newStart: 1
+                oldLines: 0
+                oldStart: 0
+            isTruncated: false
+            to: new.txt
   computeWordDiff:
     terms:
       - params:

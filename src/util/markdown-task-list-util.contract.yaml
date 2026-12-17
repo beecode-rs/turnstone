@@ -344,21 +344,3 @@ methods:
             nesting: -1
           - type: list_item_close
             nesting: -1
-  resolveTaskState:
-    terms:
-      - params:
-          - node:
-              attributes: { data-task-checked: 'true' }
-        result: true
-      - params:
-          - node:
-              attributes: { data-task-checked: 'false' }
-        result: false
-      - params:
-          - node:
-              attributes: {}
-        result: null
-      - params:
-          - node:
-              attributes: { class: task-list-item }
-        result: null

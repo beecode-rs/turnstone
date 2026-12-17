@@ -36,10 +36,10 @@ const toDiffModeLabel = (mode: GitDiffModeMapper): string => {
       return 'HEAD'
     }
     case GitDiffModeMapper.CACHED: {
-      return 'Cached'
+      return 'Staged'
     }
     case GitDiffModeMapper.WORKTREE: {
-      return 'Worktree'
+      return 'Changes'
     }
     default: {
       throw new Error('Unsupported diff mode')
@@ -48,8 +48,8 @@ const toDiffModeLabel = (mode: GitDiffModeMapper): string => {
 }
 
 const DIFF_MODE_OPTIONS: TopBarSelectOption[] = [
-  GitDiffModeMapper.WORKTREE,
   GitDiffModeMapper.CACHED,
+  GitDiffModeMapper.WORKTREE,
   GitDiffModeMapper.HEAD,
 ].map((mode) => {
   return { label: toDiffModeLabel(mode), value: mode }
@@ -116,17 +116,6 @@ const resolveActiveChange = (params: {
   )
 }
 
-const resolveOpenDiffChange = (params: {
-  activeChange: GitStatusChange | null
-  diffView: GitDiffViewMapper
-}): GitStatusChange | null => {
-  if (params.diffView !== GitDiffViewMapper.TREE) {
-    return null
-  }
-
-  return params.activeChange
-}
-
 const resolveRepoRoot = (params: { repoState: GitRepoState }): string | null => {
   if (params.repoState.status === 'ready') {
     return params.repoState.repoRoot
@@ -148,7 +137,7 @@ export const GitController = (): JSX.Element => {
   const [diffLayout, setDiffLayout] = useState<GitDiffLayoutMapper>(() => {
     return gitScreenUseCase.loadDiffLayout()
   })
-  const [diffMode, setDiffMode] = useState<GitDiffModeMapper>(GitDiffModeMapper.WORKTREE)
+  const [diffMode, setDiffMode] = useState<GitDiffModeMapper>(GitDiffModeMapper.HEAD)
   const [diffScope, setDiffScope] = useState<GitDiffScopeMapper>(() => {
     return gitScreenUseCase.loadDiffScope()
   })
@@ -244,11 +233,7 @@ export const GitController = (): JSX.Element => {
     return resolveActiveChange({ activeDiffPath, status })
   }, [activeDiffPath, status])
 
-  const openDiffChange = useMemo(() => {
-    return resolveOpenDiffChange({ activeChange, diffView })
-  }, [activeChange, diffView])
-
-  const isDiffOpen = openDiffChange !== null
+  const isDiffOpen = activeChange !== null
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -304,8 +289,7 @@ export const GitController = (): JSX.Element => {
     })
   }
 
-  const openDiffWithExpandedDirs = (change: GitStatusChange): void => {
-    setActiveDiffPath(change.path)
+  const expandChangeDirs = (change: GitStatusChange): void => {
     setExpandedChangeDirPaths((previous) => {
       return {
         ...previous,
@@ -329,8 +313,9 @@ export const GitController = (): JSX.Element => {
       return
     }
     autoOpenKeyRef.current = autoOpenKey
+    setActiveDiffPath(change.path)
     if (diffView === GitDiffViewMapper.TREE) {
-      openDiffWithExpandedDirs(change)
+      expandChangeDirs(change)
 
       return
     }
@@ -419,12 +404,20 @@ export const GitController = (): JSX.Element => {
     setActiveDiffPath(null)
   }
 
-  const resolveLayoutSelects = (): AppTopBarSelect[] => {
+  const resolveListViewSelects = (): AppTopBarSelect[] => {
     if (diffView === GitDiffViewMapper.TREE) {
       return []
     }
 
     return [
+      {
+        key: 'diff-scope',
+        onChange: (value) => {
+          handleChangeScope(value as GitDiffScopeMapper)
+        },
+        options: DIFF_SCOPE_OPTIONS,
+        value: diffScope,
+      },
       {
         key: 'diff-layout',
         onChange: (value) => {
@@ -445,15 +438,7 @@ export const GitController = (): JSX.Element => {
       options: DIFF_MODE_OPTIONS,
       value: diffMode,
     },
-    {
-      key: 'diff-scope',
-      onChange: (value) => {
-        handleChangeScope(value as GitDiffScopeMapper)
-      },
-      options: DIFF_SCOPE_OPTIONS,
-      value: diffScope,
-    },
-    ...resolveLayoutSelects(),
+    ...resolveListViewSelects(),
   ]
 
   const renderPendingRepo = (): JSX.Element => {
@@ -492,16 +477,15 @@ export const GitController = (): JSX.Element => {
   }
 
   const renderDiffScreen = (): JSX.Element | null => {
-    if (openDiffChange === null || repoRoot === null) {
+    if (activeChange === null || repoRoot === null) {
       return null
     }
 
     return (
       <DiffScreen
         branchName={status?.branch?.head ?? null}
-        change={openDiffChange}
+        change={activeChange}
         diffMode={diffMode}
-        diffScope={diffScope}
         hostId={host}
         onPressAbout={handlePressAbout}
         onPressBack={handleCloseDiff}

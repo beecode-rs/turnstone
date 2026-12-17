@@ -4,6 +4,7 @@ import { StyleSheet, View, type ViewStyle } from 'react-native'
 import { type GitTreeStatusKindMapper } from '#src/business/enum/git-tree-status-kind-mapper-enum'
 import { OpenFileKindMapper } from '#src/business/enum/open-file-kind-mapper-enum'
 import { type MarkdownCodeBlock } from '#src/business/model/markdown-code-block'
+import { type AppTopBarAction } from '#src/ui-component/app-top-bar'
 import { FileScreen } from '#src/ui-component/open-screens/file-screen'
 import { HtmlScreen } from '#src/ui-component/open-screens/html-screen'
 import { MarkdownScreen } from '#src/ui-component/open-screens/markdown-screen'
@@ -32,7 +33,17 @@ const resolveScreenStyle = (params: { isActive: boolean }): ViewStyle => {
   return styles.hiddenScreen
 }
 
+const toDiffActions = (params: { isDiffAvailable: boolean; onViewDiff: () => void }): AppTopBarAction[] => {
+  const { isDiffAvailable, onViewDiff } = params
+  if (!isDiffAvailable) {
+    return []
+  }
+
+  return [{ icon: 'file-compare', key: 'view-diff', onPress: onViewDiff, tip: 'View git diff' }]
+}
+
 export const OpenFileScreens = (props: OpenFileScreensProps): JSX.Element => {
+  const { gitRepoRoot, gitStatusByPath, onViewDiff } = props
   const { navigationTheme } = useThemePreference()
   const { activeFilePath, openFilePaths } = useOpenScreens()
 
@@ -42,9 +53,16 @@ export const OpenFileScreens = (props: OpenFileScreensProps): JSX.Element => {
 
   const renderScreen = (path: string): JSX.Element => {
     const kind = openScreensUtil.resolveKind({ path })
+    const diffActions = toDiffActions({
+      isDiffAvailable: gitRepoRoot !== null && path in gitStatusByPath,
+      onViewDiff: () => {
+        onViewDiff({ path })
+      },
+    })
     if (kind === OpenFileKindMapper.MARKDOWN) {
       return (
         <MarkdownScreen
+          diffActions={diffActions}
           hostId={props.hostId}
           onCodeBlockPress={props.onCodeBlockPress}
           path={path}
@@ -56,6 +74,7 @@ export const OpenFileScreens = (props: OpenFileScreensProps): JSX.Element => {
     if (kind === OpenFileKindMapper.HTML) {
       return (
         <HtmlScreen
+          diffActions={diffActions}
           hostId={props.hostId}
           path={path}
           onPressAbout={props.onPressAbout}
@@ -66,6 +85,7 @@ export const OpenFileScreens = (props: OpenFileScreensProps): JSX.Element => {
     if (kind === OpenFileKindMapper.MERMAID) {
       return (
         <MermaidScreen
+          diffActions={diffActions}
           hostId={props.hostId}
           path={path}
           onPressAbout={props.onPressAbout}
@@ -76,6 +96,7 @@ export const OpenFileScreens = (props: OpenFileScreensProps): JSX.Element => {
     if (kind === OpenFileKindMapper.PLANTUML) {
       return (
         <PlantumlScreen
+          diffActions={diffActions}
           hostId={props.hostId}
           path={path}
           onPressAbout={props.onPressAbout}
@@ -86,12 +107,11 @@ export const OpenFileScreens = (props: OpenFileScreensProps): JSX.Element => {
 
     return (
       <FileScreen
+        diffActions={diffActions}
         hostId={props.hostId}
         isActive={path === activeFilePath && props.isActiveRoute}
-        isDiffAvailable={props.gitRepoRoot !== null && path in props.gitStatusByPath}
         onPressAbout={props.onPressAbout}
         onPressSettings={props.onPressSettings}
-        onViewDiff={props.onViewDiff}
         path={path}
       />
     )

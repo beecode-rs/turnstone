@@ -12,6 +12,13 @@ export type GitDiffNumstatParams = {
   transport: SshTransport
 }
 
+export type GitDiffExpandableFilePatchParams = {
+  mode: GitDiffModeMapper
+  path: string
+  repoRoot: string
+  transport: SshTransport
+}
+
 export type GitDiffFilePatchParams = {
   mode: GitDiffModeMapper
   path: string
@@ -77,6 +84,22 @@ export class GitDiffService {
     return this._toFilePatch({ execResult, outputLines })
   }
 
+  async getExpandableFilePatch(params: GitDiffExpandableFilePatchParams): Promise<GitDiffFilePatch | null> {
+    const { mode, path, repoRoot, transport } = params
+    const patch = await this.getFilePatch({ mode, path, repoRoot, scope: GitDiffScopeMapper.FULL, transport })
+    if (this._isExpandable({ patch })) {
+      return patch
+    }
+
+    return this.getFilePatch({ mode, path, repoRoot, scope: GitDiffScopeMapper.CHANGES, transport })
+  }
+
+  protected _isExpandable(params: { patch: GitDiffFilePatch | null }): boolean {
+    const { patch } = params
+
+    return patch?.isTruncated !== true
+  }
+
   protected _toModeArg(params: { mode: GitDiffModeMapper }): string {
     const { mode } = params
     switch (mode) {
@@ -102,7 +125,7 @@ export class GitDiffService {
         return `-U${String(constant.gitDiff.fullFileContextLines)}`
       }
       case GitDiffScopeMapper.CHANGES: {
-        return '-U3'
+        return `-U${String(constant.gitDiff.changesContextLines)}`
       }
       default: {
         throw new Error('Unsupported git diff scope')

@@ -16,16 +16,16 @@ import { remotePathUtil } from '#src/util/remote-path-util'
 const gitBranchService = new GitBranchService({ remoteExec: new RemoteExecService() })
 
 export type FileScreenProps = {
+  diffActions: AppTopBarAction[]
   hostId: string
   isActive: boolean
-  isDiffAvailable: boolean
   onPressAbout: () => void
   onPressSettings: () => void
-  onViewDiff: (params: { path: string }) => void
   path: string
 }
 
 export const FileScreen = (props: FileScreenProps): JSX.Element => {
+  const { diffActions } = props
   const { openDrawer } = useOpenScreens()
   const viewerRef = useRef<FileViewerHandle>(null)
   const [branchName, setBranchName] = useState<string | null>(null)
@@ -86,24 +86,11 @@ export const FileScreen = (props: FileScreenProps): JSX.Element => {
     setIsCodeViewForced(false)
   }
 
-  const handleViewDiff = (): void => {
-    props.onViewDiff({ path: props.path })
-  }
-
   const isViewerFocused = (): boolean => {
     return props.isActive
   }
 
-  const toDiffActions = (): AppTopBarAction[] => {
-    if (!props.isDiffAvailable) {
-      return []
-    }
-
-    return [{ icon: 'file-compare', key: 'view-diff', onPress: handleViewDiff, tip: 'View git diff' }]
-  }
-
   const topBarActions = useMemo(() => {
-    const diffActions = toDiffActions()
     const reloadAction = { icon: 'refresh', key: 'reload', onPress: handleReloadFile, tip: 'Reload file' }
     if (previewKind !== BinaryPreviewKindMapper.SVG) {
       return [...diffActions, reloadAction]
@@ -121,7 +108,7 @@ export const FileScreen = (props: FileScreenProps): JSX.Element => {
       { icon: 'code-tags', key: 'svg-code', onPress: handleShowCodeView, tip: 'Show SVG source' },
       reloadAction,
     ]
-  }, [isCodeViewForced, previewKind, props.isDiffAvailable])
+  }, [diffActions, isCodeViewForced, previewKind])
 
   return (
     <>

@@ -38,7 +38,7 @@ The detail behind the [README feature list](../../README.md#features).
 - HTML viewer with rendered/source modes.
 - PDF viewer and binary file previews.
 - File view margin setting (compact / normal / large; smaller margins give more reading space) and font size setting (xs, s, m, l, xl, xxl; default m).
-- The file name shows in the file view footer, with a view-git-diff button when the file has git changes.
+- The file name shows in the file view footer. Every file viewer (code, Markdown, HTML, PlantUML, Mermaid) has a view-git-diff button in its top bar when the file has git changes; tapping it opens the file's full-screen diff (against HEAD), the same view as tapping the file in the tree diff view.
 
 ## Search
 
@@ -50,6 +50,7 @@ The detail behind the [README feature list](../../README.md#features).
 
 - Status and diffs of the remote working tree, with a branch bar and diff options.
 - Changes are listed as a collapsible tree of folders and files that follows the tree density setting; tapping a file opens its diff in a full screen, with a split or unified layout toggle in the top bar and pull to refresh in both the list and the diff.
+- The full-screen diff opens on the changed lines only. Wide expand buttons sit above the first change, below the last one, and as a pair between two edits; each tap reveals 10 more unchanged lines on that button's side, a button disappears once no hidden line is left, and the top bar's expand button reveals every hidden line.
 - The Git View settings tab picks the diff view: Tree (default) or List, the flat list that expands each diff inline.
 
 ## Watching

@@ -1,4 +1,4 @@
-import { type ASTNode, type MarkdownIt } from '@ronradtke/react-native-markdown-display'
+import { type MarkdownIt } from '@ronradtke/react-native-markdown-display'
 
 import { constant } from '#src/util/constant'
 
@@ -89,17 +89,5 @@ export const markdownTaskListUtil = {
         markdownTaskListUtil.applyTaskMarkers({ tokens: state.tokens })
       },
     )
-  },
-  resolveTaskState(params: { node: ASTNode }): boolean | null {
-    const { node } = params
-    const checkedAttribute = node.attributes[constant.markdownTaskList.checkedAttribute]
-    if (checkedAttribute === 'true') {
-      return true
-    }
-    if (checkedAttribute === 'false') {
-      return false
-    }
-
-    return null
   },
 }

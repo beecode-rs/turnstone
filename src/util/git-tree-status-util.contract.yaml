@@ -4,7 +4,7 @@ subjectType: function
 methods:
   toPathStatusMap:
     terms:
-      # changed and untracked land under their absolute paths
+      # changed and untracked land under their absolute paths, and every folder above them is marked as containing changes
       - params:
           - changes:
               - path: src/app.ts
@@ -13,8 +13,14 @@ methods:
                 type: untracked
             repoRoot: /Users/dev/turnstone
         result:
-          '/Users/dev/turnstone/src/app.ts': changed
-          '/Users/dev/turnstone/notes/todo.md': untracked
+          /: containsChanges
+          /Users: containsChanges
+          /Users/dev: containsChanges
+          /Users/dev/turnstone: containsChanges
+          /Users/dev/turnstone/src: containsChanges
+          /Users/dev/turnstone/src/app.ts: changed
+          /Users/dev/turnstone/notes: containsChanges
+          /Users/dev/turnstone/notes/todo.md: untracked
       # renamed and unmerged both fold to changed
       - params:
           - changes:
@@ -24,9 +30,14 @@ methods:
                 type: unmerged
             repoRoot: /Users/dev/turnstone
         result:
-          '/Users/dev/turnstone/src/old-name.ts': changed
-          '/Users/dev/turnstone/src/merge-conflict.ts': changed
-      # ignored entries are dropped rather than mapped
+          /: containsChanges
+          /Users: containsChanges
+          /Users/dev: containsChanges
+          /Users/dev/turnstone: containsChanges
+          /Users/dev/turnstone/src: containsChanges
+          /Users/dev/turnstone/src/old-name.ts: changed
+          /Users/dev/turnstone/src/merge-conflict.ts: changed
+      # ignored entries are dropped rather than mapped, so their folder stays unmarked
       - params:
           - changes:
               - path: build/out.js
@@ -35,7 +46,12 @@ methods:
                 type: changed
             repoRoot: /Users/dev/turnstone
         result:
-          '/Users/dev/turnstone/src/app.ts': changed
+          /: containsChanges
+          /Users: containsChanges
+          /Users/dev: containsChanges
+          /Users/dev/turnstone: containsChanges
+          /Users/dev/turnstone/src: containsChanges
+          /Users/dev/turnstone/src/app.ts: changed
       # trailing slash on repoRoot must not produce double slashes in keys
       - params:
           - changes:
@@ -45,13 +61,92 @@ methods:
                 type: untracked
             repoRoot: '/Users/dev/turnstone/'
         result:
-          '/Users/dev/turnstone/src/app.ts': changed
-          '/Users/dev/turnstone/notes/todo.md': untracked
+          /: containsChanges
+          /Users: containsChanges
+          /Users/dev: containsChanges
+          /Users/dev/turnstone: containsChanges
+          /Users/dev/turnstone/src: containsChanges
+          /Users/dev/turnstone/src/app.ts: changed
+          /Users/dev/turnstone/notes: containsChanges
+          /Users/dev/turnstone/notes/todo.md: untracked
+      # One: an untracked folder marks itself and its folders, while its own entry keeps the trailing slash
+      - params:
+          - changes:
+              - path: notes/
+                type: untracked
+            repoRoot: /Users/dev/turnstone
+        result:
+          /: containsChanges
+          /Users: containsChanges
+          /Users/dev: containsChanges
+          /Users/dev/turnstone: containsChanges
+          /Users/dev/turnstone/notes: containsChanges
+          '/Users/dev/turnstone/notes/': untracked
+      # Many: a nested file marks every folder on its way down
+      - params:
+          - changes:
+              - path: src/ui/component/app.ts
+                type: changed
+            repoRoot: /repo
+        result:
+          /: containsChanges
+          /repo: containsChanges
+          /repo/src: containsChanges
+          /repo/src/ui: containsChanges
+          /repo/src/ui/component: containsChanges
+          /repo/src/ui/component/app.ts: changed
+      # Many: changes in sibling folders mark each of their folders and the folders they share
+      - params:
+          - changes:
+              - path: src/a.ts
+                type: changed
+              - path: src/ui/b.ts
+                type: untracked
+              - path: docs/c.md
+                type: changed
+            repoRoot: /repo
+        result:
+          /: containsChanges
+          /repo: containsChanges
+          /repo/docs: containsChanges
+          /repo/docs/c.md: changed
+          /repo/src: containsChanges
+          /repo/src/a.ts: changed
+          /repo/src/ui: containsChanges
+          /repo/src/ui/b.ts: untracked
       # Zero: no changes yields an empty map
       - params:
           - changes: []
             repoRoot: /Users/dev/turnstone
         result: {}
+      # a staged addition lands as added and marks its folders like any other change
+      - params:
+          - changes:
+              - indexStatus: A
+                origPath: null
+                path: src/new.ts
+                type: changed
+                worktreeStatus: '.'
+            repoRoot: /repo
+        result:
+          /: containsChanges
+          /repo: containsChanges
+          /repo/src: containsChanges
+          /repo/src/new.ts: added
+      # a staged deletion lands as removed
+      - params:
+          - changes:
+              - indexStatus: D
+                origPath: null
+                path: src/old.ts
+                type: changed
+                worktreeStatus: '.'
+            repoRoot: /repo
+        result:
+          /: containsChanges
+          /repo: containsChanges
+          /repo/src: containsChanges
+          /repo/src/old.ts: removed
   isUntrackedFolder:
     terms:
       # git lists an untracked folder as one entry with a trailing slash
@@ -122,3 +217,144 @@ methods:
           - path: '/src/app.ts'
             repoRoot: /Users/dev/turnstone
         result: /Users/dev/turnstone/src/app.ts
+  toChangeStatusKind:
+    terms:
+      # Zero: a tree row without a change has no status kind
+      - params:
+          - change: null
+        result: null
+      # an ignored entry is left unstyled
+      - params:
+          - change:
+              indexStatus: null
+              origPath: null
+              path: build/out.js
+              type: ignored
+              worktreeStatus: null
+        result: null
+      # One: an unstaged modification is an edit
+      - params:
+          - change:
+              indexStatus: '.'
+              origPath: null
+              path: src/a.ts
+              type: changed
+              worktreeStatus: M
+        result: changed
+      # Many: a staged modification is an edit
+      - params:
+          - change:
+              indexStatus: M
+              origPath: null
+              path: src/a.ts
+              type: changed
+              worktreeStatus: '.'
+        result: changed
+      # a staged addition is an added file
+      - params:
+          - change:
+              indexStatus: A
+              origPath: null
+              path: src/new.ts
+              type: changed
+              worktreeStatus: '.'
+        result: added
+      # an added file edited in the worktree is still an added file
+      - params:
+          - change:
+              indexStatus: A
+              origPath: null
+              path: src/new.ts
+              type: changed
+              worktreeStatus: M
+        result: added
+      # an unstaged deletion is a removed file
+      - params:
+          - change:
+              indexStatus: '.'
+              origPath: null
+              path: src/old.ts
+              type: changed
+              worktreeStatus: D
+        result: removed
+      # a staged deletion is a removed file
+      - params:
+          - change:
+              indexStatus: D
+              origPath: null
+              path: src/old.ts
+              type: changed
+              worktreeStatus: '.'
+        result: removed
+      # a staged edit deleted in the worktree is a removed file
+      - params:
+          - change:
+              indexStatus: M
+              origPath: null
+              path: src/old.ts
+              type: changed
+              worktreeStatus: D
+        result: removed
+      # a changed entry without status letters is an edit
+      - params:
+          - change:
+              indexStatus: null
+              origPath: null
+              path: src/a.ts
+              type: changed
+              worktreeStatus: null
+        result: changed
+      # a rename is an edit
+      - params:
+          - change:
+              indexStatus: R
+              origPath: src/old-name.ts
+              path: src/new-name.ts
+              type: renamed
+              worktreeStatus: '.'
+        result: changed
+      # an untracked file keeps the untracked kind
+      - params:
+          - change:
+              indexStatus: null
+              origPath: null
+              path: notes/todo.md
+              type: untracked
+              worktreeStatus: null
+        result: untracked
+      # Oops: an unmerged entry follows its letters, so added by us is an added file
+      - params:
+          - change:
+              indexStatus: A
+              origPath: null
+              path: src/conflict.ts
+              type: unmerged
+              worktreeStatus: U
+        result: added
+      # deleted by us is a removed file
+      - params:
+          - change:
+              indexStatus: D
+              origPath: null
+              path: src/conflict.ts
+              type: unmerged
+              worktreeStatus: U
+        result: removed
+      # both sides modified is an edit
+      - params:
+          - change:
+              indexStatus: U
+              origPath: null
+              path: src/conflict.ts
+              type: unmerged
+              worktreeStatus: U
+        result: changed
+      # an unknown change kind is rejected instead of styled
+      - params:
+          - change:
+              indexStatus: null
+              origPath: null
+              path: src/a.ts
+              type: unknown
+              worktreeStatus: null
+        error: Unsupported git status change type

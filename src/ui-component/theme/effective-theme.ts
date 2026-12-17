@@ -20,7 +20,10 @@ export type TreeStatusStyle = {
 }
 
 export type TreeStatusColors = {
+  added: TreeStatusStyle
   changed: TreeStatusStyle
+  containsChanges: TreeStatusStyle
+  removed: TreeStatusStyle
   untracked: TreeStatusStyle
 }
 
@@ -33,19 +36,31 @@ const DIFF_COLORS: Record<EffectiveThemeMapper, DiffColors> = {
 
 const TREE_STATUS_COLORS: Record<EffectiveThemeMapper, TreeStatusColors> = {
   [EffectiveThemeMapper.EINK_DARK]: {
+    added: { color: GrayRamp.white, fontWeight: '700' },
     changed: { color: GrayRamp.gray300, fontWeight: '400' },
+    containsChanges: { color: GrayRamp.white, fontWeight: '700' },
+    removed: { color: GrayRamp.gray300, fontWeight: '700' },
     untracked: { color: GrayRamp.white, fontWeight: '700' },
   },
   [EffectiveThemeMapper.EINK_LIGHT]: {
+    added: { color: GrayRamp.black, fontWeight: '700' },
     changed: { color: GrayRamp.gray500, fontWeight: '400' },
+    containsChanges: { color: GrayRamp.black, fontWeight: '700' },
+    removed: { color: GrayRamp.gray500, fontWeight: '700' },
     untracked: { color: GrayRamp.black, fontWeight: '700' },
   },
   [EffectiveThemeMapper.PAPER_DARK]: {
+    added: { color: '#7BD88F', fontWeight: '400' },
     changed: { color: BlueRamp.blue300, fontWeight: '400' },
+    containsChanges: { color: '#E8CD7D', fontWeight: '400' },
+    removed: { color: '#FFB4AB', fontWeight: '400' },
     untracked: { color: '#7BD88F', fontWeight: '400' },
   },
   [EffectiveThemeMapper.PAPER_LIGHT]: {
+    added: { color: '#1B7F3B', fontWeight: '400' },
     changed: { color: BlueRamp.blue700, fontWeight: '400' },
+    containsChanges: { color: '#8F6B00', fontWeight: '400' },
+    removed: { color: '#BA1A1A', fontWeight: '400' },
     untracked: { color: '#1B7F3B', fontWeight: '400' },
   },
 }
