@@ -11,6 +11,7 @@ import { type AppTopBarAction } from '#src/ui-component/app-top-bar'
 import { CollapsibleTopBar } from '#src/ui-component/collapsible-top-bar'
 import { MarkdownView } from '#src/ui-component/markdown/markdown-view'
 import { useOpenScreens } from '#src/ui-component/open-screens/open-screens-context'
+import { usePersistedViewState } from '#src/ui-component/open-screens/view-state-context'
 import { useRemoteFileText } from '#src/ui-component/use-remote-file-text'
 import { remotePathUtil } from '#src/util/remote-path-util'
 
@@ -44,7 +45,11 @@ export type MarkdownScreenProps = {
 export const MarkdownScreen = (props: MarkdownScreenProps): JSX.Element => {
   const { diffActions } = props
   const { openDrawer, openFile } = useOpenScreens()
-  const [viewMode, setViewMode] = useState<ViewerModeMapper>(ViewerModeMapper.RENDERED)
+  const [viewMode, setViewMode] = usePersistedViewState<ViewerModeMapper>({
+    defaultValue: ViewerModeMapper.RENDERED,
+    key: 'viewMode',
+    path: props.path,
+  })
   const [branchName, setBranchName] = useState<string | null>(null)
   const [refreshToken, setRefreshToken] = useState(0)
   const file = useRemoteFileText({ hostId: props.hostId, path: props.path, refreshToken })

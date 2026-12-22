@@ -5,6 +5,7 @@ import {
   type NativeSyntheticEvent,
   RefreshControl,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -21,6 +22,7 @@ import { useViewMargin } from '#src/ui-component/code-viewer/view-margin-context
 import { useWordWrap } from '#src/ui-component/code-viewer/word-wrap-context'
 import { CutoutSafeArea } from '#src/ui-component/cutout-safe-area'
 import { MermaidDiagram } from '#src/ui-component/mermaid/mermaid-diagram'
+import { useScrollRestore } from '#src/ui-component/open-screens/scroll-offset-context'
 import { useThemePreference } from '#src/ui-component/theme/theme-context'
 import { useRemoteFileText } from '#src/ui-component/use-remote-file-text'
 import { remotePathUtil } from '#src/util/remote-path-util'
@@ -57,6 +59,11 @@ export const MermaidView = (props: MermaidViewProps): JSX.Element => {
   const [isRenderFailed, setIsRenderFailed] = useState(false)
   const [localRefreshToken, setLocalRefreshToken] = useState(0)
   const scrollOffsetRef = useRef(0)
+  const scrollRef = useRef<ScrollViewInstance>(null)
+  const { handleContentSizeChange, handleLayout, handleScrollBeginDrag, handleScrollOffset } = useScrollRestore({
+    path: props.path,
+    scrollRef,
+  })
   const { binarySize, isLoading, isTruncated, text } = useRemoteFileText({
     hostId: props.hostId,
     path: props.path,
@@ -85,6 +92,7 @@ export const MermaidView = (props: MermaidViewProps): JSX.Element => {
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
     scrollOffsetRef.current = event.nativeEvent.contentOffset.y
+    handleScrollOffset({ offset: event.nativeEvent.contentOffset.y })
   }
 
   const handlePullToRefresh = (): void => {
@@ -115,7 +123,11 @@ export const MermaidView = (props: MermaidViewProps): JSX.Element => {
     <CutoutSafeArea style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
+        onContentSizeChange={handleContentSizeChange}
+        onLayout={handleLayout}
+        onScrollBeginDrag={handleScrollBeginDrag}
         onScroll={handleScroll}
+        ref={scrollRef}
         refreshControl={
           <RefreshControl
             colors={[String(colors.primary)]}

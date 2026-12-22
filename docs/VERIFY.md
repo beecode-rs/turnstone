@@ -128,3 +128,28 @@ write:
 - [ ] Configure a server using an account with read-only access to the browsed tree (or chmod the test tree 555): every feature above still works end to end (connect, browse, open, markdown, search, git view, change watching).
 - [ ] On a normal account, after a full session of browsing, opening, searching, and git viewing, run `find <root> -newer <session-start-marker>` (or check file mtimes) on the server: nothing inside the browsed tree was modified by the app.
 - [ ] Keep the app connected and idle for several minutes: no error alerts, disconnect loops, or battery drain from runaway polling appear (keepalive and watcher cadence are stable).
+
+## 11. Power, background and reconnect efficiency
+
+These entries cover the efficiency pass: poll gating, resume coalescing, reconnect
+backoff, the live-file limit and power-saving mode. The last two entries need the
+dev client rebuilt after `expo-battery` was added; until then power-saving mode
+reads as off and they are expected to do nothing.
+
+On the connected server, `ps -u <user> | grep inotifywait` shows whether the app's
+watch process is running.
+
+- [ ] With the tree focused and `inotifywait` installed on the server, expand a directory and create a file inside it right away: the new row appears within a second (a newly expanded directory is watched at once, not on the next slow poll).
+- [ ] Leave the tree route (open Git status or Search) and stay there: the app's `inotifywait` process is gone from the server within a few seconds. Create a file in an expanded directory, then return to the tree: the new row is there immediately.
+- [ ] Open a file over the tree: the app's `inotifywait` process is gone from the server within a few seconds. Create a file in an expanded directory, then close the file: the new row is there immediately.
+- [ ] Cycle ten times between the tree and a file (or between the tree and another route): at most one `inotifywait` process for the app exists on the server at any time, and none is left behind after the app is backgrounded or the host disconnects.
+- [ ] Expand a directory and create a file inside it within a second or two: the new row appears at once, without waiting for the next slow poll.
+- [ ] Background the app with the tree open while a script touches files in a watched directory every second: no `inotifywait` process for the app remains on the server. Return to the app: the tree and the open viewer reconcile once, without a manual refresh.
+- [ ] Open a file, then open a second file and change the first on the server: nothing happens in the app. Switch back to the first file: its new content appears immediately.
+- [ ] Dead session on resume: put the phone to sleep until the SSH session has dropped on the server (or toggle airplane mode on while backgrounded and off again before returning): the tree recovers within about 6 seconds (5 s probe plus reconnect) with no manual action and no error alert.
+- [ ] Host goes to sleep: put the SSH host to sleep with Turnstone in the foreground: reconnect attempts come at about 1, 2, 4, 8, 16, then 30 seconds apart, and about 120 seconds apart after ten failures. Wake the host: the next user action (pull to refresh, open a file) reconnects at once.
+- [ ] Host without `inotifywait`: with the tree focused, watch the process list on a host where `inotifywait` exists but cannot watch (for example after lowering the inotify watch limit): each restart of `inotifywait` comes later than the previous one (about 2, 4, 8 seconds apart, up to 30 seconds), never every 2 seconds.
+- [ ] Live-file limit: open four files in a row, then return to the first: it reloads (a brief spinner) and opens at the same scroll position. Open a fifth file and return to the second: same result.
+- [ ] Open a long rendered markdown file, scroll partway down, open three other files, then return: the markdown reopens at the same position, in the view you left it in. Switch it to Source, open three other files, then return: it opens in Source at the same position. The same holds for HTML, mermaid and PlantUML files, and for the SVG code view.
+- [ ] HTML preview: scroll an HTML preview down, open three other files, then return: it reopens at the same position (on Android; on the web build it reopens at the top). A page that scrolls inside its own container is not restored. Image, SVG-visual and icon previews have no scroll position to restore.
+- [ ] Power-saving mode: turn on Android battery saver, then change the active file on the server: the viewer refreshes within about 15 seconds instead of about 5. Create a file in an expanded directory on a host without `inotifywait`: the row appears within about 60 seconds. Turn battery saver off: the normal cadence returns.

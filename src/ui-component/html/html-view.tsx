@@ -5,6 +5,7 @@ import {
   type NativeSyntheticEvent,
   RefreshControl,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -21,6 +22,7 @@ import { useViewMargin } from '#src/ui-component/code-viewer/view-margin-context
 import { useWordWrap } from '#src/ui-component/code-viewer/word-wrap-context'
 import { CutoutSafeArea } from '#src/ui-component/cutout-safe-area'
 import { HtmlPreviewWebview } from '#src/ui-component/html/html-preview-webview'
+import { useScrollRestore, useWebviewScrollOffset } from '#src/ui-component/open-screens/scroll-offset-context'
 import { useThemePreference } from '#src/ui-component/theme/theme-context'
 import { useRemoteFileText } from '#src/ui-component/use-remote-file-text'
 import { remotePathUtil } from '#src/util/remote-path-util'
@@ -53,9 +55,16 @@ export const HtmlView = (props: HtmlViewProps): JSX.Element => {
   const { fontSize } = useFontSize()
   const { margin } = useViewMargin()
   const { colors } = navigationTheme
+  const { initialOffset, writeOffset } = useWebviewScrollOffset({ path: props.path })
+  const previewOffsetRef = useRef(initialOffset)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [localRefreshToken, setLocalRefreshToken] = useState(0)
   const scrollOffsetRef = useRef(0)
+  const scrollRef = useRef<ScrollViewInstance>(null)
+  const { handleContentSizeChange, handleLayout, handleScrollBeginDrag, handleScrollOffset } = useScrollRestore({
+    path: props.path,
+    scrollRef,
+  })
   const { binarySize, isLoading, isTruncated, text } = useRemoteFileText({
     hostId: props.hostId,
     path: props.path,
@@ -77,6 +86,12 @@ export const HtmlView = (props: HtmlViewProps): JSX.Element => {
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
     scrollOffsetRef.current = event.nativeEvent.contentOffset.y
+    handleScrollOffset({ offset: event.nativeEvent.contentOffset.y })
+  }
+
+  const handlePreviewScrollOffset = (offset: number): void => {
+    previewOffsetRef.current = offset
+    writeOffset({ offset })
   }
 
   const handlePullToRefresh = (): void => {
@@ -131,7 +146,11 @@ export const HtmlView = (props: HtmlViewProps): JSX.Element => {
       <CutoutSafeArea style={[styles.safeArea, { backgroundColor: colors.background }]}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
+          onContentSizeChange={handleContentSizeChange}
+          onLayout={handleLayout}
+          onScrollBeginDrag={handleScrollBeginDrag}
           onScroll={handleScroll}
+          ref={scrollRef}
           refreshControl={
             <RefreshControl
               colors={[String(colors.primary)]}
@@ -164,7 +183,11 @@ export const HtmlView = (props: HtmlViewProps): JSX.Element => {
   return (
     <CutoutSafeArea style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <View style={styles.previewContainer}>
-        <HtmlPreviewWebview html={text} />
+        <HtmlPreviewWebview
+          html={text}
+          initialScrollOffset={previewOffsetRef.current}
+          onScrollOffset={handlePreviewScrollOffset}
+        />
       </View>
       {isTruncated && (
         <Text style={[styles.truncatedNote, { color: colors.text }]}>Large HTML file: showing the first 2 MB</Text>

@@ -1,6 +1,7 @@
 import { Buffer } from 'buffer'
 import { AppState, type AppStateStatus, type NativeEventSubscription } from 'react-native'
 
+import { ConnectionResumeOutcomeMapper } from '#src/business/enum/connection-resume-outcome-mapper-enum'
 import { type SshTransport } from '#src/business/model/ssh-transport'
 import { type TreeEntry } from '#src/business/model/tree-entry'
 import { type CapabilityProbeService } from '#src/business/service/capability-probe-service'
@@ -41,6 +42,7 @@ type FileWatchState = {
 
 type DirectoryWatchState = {
   getPaths: () => string[]
+  isFocused: () => boolean
   onReconcile: (change: ChangeWatcherDirectoryChange) => void
 }
 
@@ -49,6 +51,7 @@ type InotifyWatchState = {
   cancel: () => void
   pendingTail: number[]
   retryTimerId: WatcherTimerId
+  startedAtMs: number
   watchedPaths: string[]
 }
 
@@ -62,8 +65,12 @@ type HostWatchState = {
   fileWatches: Map<string, FileWatchState>
   inotify: InotifyWatchState | null
   isInotifyCapable: boolean
+  isTransportClosed: boolean
   lastChildrenByPath: Map<string, TreeEntry[]>
+  lastDeliveredTicketByPath: Map<string, number>
   lastMtimeByPath: Map<string, number>
+  listingTicketByPath: Map<string, number>
+  pendingBaselinePaths: Set<string>
   transport: SshTransport
 }
 
@@ -71,16 +78,22 @@ export class ChangeWatcherService {
   protected _appStateSubscription: NativeEventSubscription | null
   protected readonly _capabilityProbe: CapabilityProbeService
   protected _isAppForegrounded: boolean
+  protected readonly _isLowPowerModeEnabled: () => boolean
   protected readonly _treeService: TreeService
   protected readonly _watchers: Map<string, HostWatchState>
 
-  constructor(params: { capabilityProbe: CapabilityProbeService; treeService: TreeService }) {
-    const { capabilityProbe, treeService } = params
+  constructor(params: {
+    capabilityProbe: CapabilityProbeService
+    isLowPowerModeEnabled: () => boolean
+    treeService: TreeService
+  }) {
+    const { capabilityProbe, isLowPowerModeEnabled, treeService } = params
     this._appStateSubscription = AppState.addEventListener('change', (status: AppStateStatus) => {
       this._onAppStateChange({ status })
     })
     this._capabilityProbe = capabilityProbe
     this._isAppForegrounded = true
+    this._isLowPowerModeEnabled = isLowPowerModeEnabled
     this._treeService = treeService
     this._watchers = new Map()
   }
@@ -109,18 +122,57 @@ export class ChangeWatcherService {
   watchDirectories(params: {
     getPaths: () => string[]
     hostId: string
+    isFocused: () => boolean
     onReconcile: (change: ChangeWatcherDirectoryChange) => void
     transport: SshTransport
   }): () => void {
-    const { getPaths, hostId, onReconcile, transport } = params
+    const { getPaths, hostId, isFocused, onReconcile, transport } = params
     const state = this._getOrCreateHostState({ hostId, transport })
-    state.directoryWatch = { getPaths, onReconcile }
+    state.directoryWatch = { getPaths, isFocused, onReconcile }
     this._startInotifyIfCapable({ hostId, state })
     this._pokeDirectoryPoll({ hostId })
 
     return () => {
       this._removeDirectoryWatch({ hostId })
     }
+  }
+
+  notifyFileFocus(params: { hostId: string }): void {
+    const { hostId } = params
+    this._pokeFilePoll({ hostId })
+  }
+
+  notifyDirectoryFocus(params: { hostId: string; isFocused: boolean }): void {
+    const { hostId, isFocused } = params
+    if (isFocused) {
+      this._pokeDirectoryPoll({ hostId })
+
+      return
+    }
+    const state = this._watchers.get(hostId)
+    if (state === undefined) {
+      return
+    }
+    this._clearDirTimer({ state })
+    this._suspendDirectoryActivity({ state })
+  }
+
+  notifyDirectoryPathsChanged(params: { hostId: string }): void {
+    const { hostId } = params
+    const state = this._watchers.get(hostId)
+    if (state === undefined) {
+      return
+    }
+    this._ensureInotify({ hostId, state })
+    this._takeMissingBaselines({ state })
+  }
+
+  handleResume(params: { hostId: string; outcome: ConnectionResumeOutcomeMapper }): void {
+    const { hostId, outcome } = params
+    if (outcome !== ConnectionResumeOutcomeMapper.ALIVE || !this._isAppForegrounded) {
+      return
+    }
+    this._resumeHost({ hostId })
   }
 
   updateTransport(params: { hostId: string; transport: SshTransport }): void {
@@ -173,8 +225,12 @@ export class ChangeWatcherService {
       fileWatches: new Map(),
       inotify: null,
       isInotifyCapable: false,
+      isTransportClosed: false,
       lastChildrenByPath: new Map(),
+      lastDeliveredTicketByPath: new Map(),
       lastMtimeByPath: new Map(),
+      listingTicketByPath: new Map(),
+      pendingBaselinePaths: new Set(),
       transport,
     }
     state.closeUnsubscribe = transport.subscribeToClose(() => {
@@ -197,6 +253,8 @@ export class ChangeWatcherService {
     this._stopInotify({ state })
     state.closeUnsubscribe()
     state.transport = transport
+    state.isTransportClosed = false
+    state.pendingBaselinePaths = new Set()
     state.closeUnsubscribe = transport.subscribeToClose(() => {
       this._onTransportClosed({ hostId })
     })
@@ -207,12 +265,27 @@ export class ChangeWatcherService {
   protected _onAppStateChange(params: { status: AppStateStatus }): void {
     const { status } = params
     this._isAppForegrounded = status === 'active'
-    if (!this._isAppForegrounded) {
+    if (this._isAppForegrounded) {
       return
     }
-    Array.from(this._watchers.keys()).forEach((hostId) => {
-      this._pokeHost({ hostId })
+    this._suspendAllHosts()
+  }
+
+  protected _suspendAllHosts(): void {
+    Array.from(this._watchers.values()).forEach((state) => {
+      this._stopHostActivity({ state })
+      state.dirtyPaths = new Set()
     })
+  }
+
+  protected _resumeHost(params: { hostId: string }): void {
+    const { hostId } = params
+    const state = this._watchers.get(hostId)
+    if (state === undefined) {
+      return
+    }
+    this._ensureInotify({ hostId, state })
+    this._pokeHost({ hostId })
   }
 
   protected _pokeHost(params: { hostId: string }): void {
@@ -262,7 +335,56 @@ export class ChangeWatcherService {
     Array.from(state.fileWatches.entries()).forEach(([path, watch]) => {
       void this._pollFileWatch({ path, state, watch })
     })
+    if (!this._isFilePollWanted({ state })) {
+      return
+    }
     this._scheduleFilePoll({ hostId, state })
+  }
+
+  protected _isFilePollWanted(params: { state: HostWatchState }): boolean {
+    const { state } = params
+    if (!this._isAppForegrounded || state.isTransportClosed) {
+      return false
+    }
+
+    return Array.from(state.fileWatches.values()).some((watch) => {
+      return watch.isFocused()
+    })
+  }
+
+  protected _isDirectoryPollWanted(params: { state: HostWatchState }): boolean {
+    const { state } = params
+    if (!this._isAppForegrounded || state.isTransportClosed || state.directoryWatch === null) {
+      return false
+    }
+
+    return state.directoryWatch.isFocused()
+  }
+
+  protected _resolveDirectoryPollIntervalMs(params: { state: HostWatchState }): number {
+    const { state } = params
+    const inotify = state.inotify
+    if (inotify !== null && inotify.retryTimerId === undefined) {
+      return this._resolvePollIntervalMs({ baseIntervalMs: constant.changeWatcher.directoryPollInotifyIntervalMs })
+    }
+
+    return this._resolvePollIntervalMs({ baseIntervalMs: constant.changeWatcher.directoryPollIntervalMs })
+  }
+
+  protected _resolvePollIntervalMs(params: { baseIntervalMs: number }): number {
+    const { baseIntervalMs } = params
+    if (!this._isLowPowerModeEnabled()) {
+      return baseIntervalMs
+    }
+
+    return baseIntervalMs * constant.lowPowerMode.intervalMultiplier
+  }
+
+  protected _suspendDirectoryActivity(params: { state: HostWatchState }): void {
+    const { state } = params
+    this._clearDirtyTimer({ state })
+    state.dirtyPaths = new Set()
+    this._stopInotify({ state })
   }
 
   protected _onDirectoryPollTimer(params: { hostId: string }): void {
@@ -275,10 +397,38 @@ export class ChangeWatcherService {
     if (state.directoryWatch === null) {
       return
     }
+    if (!this._isDirectoryPollWanted({ state })) {
+      this._suspendDirectoryActivity({ state })
+
+      return
+    }
     state.directoryWatch.getPaths().forEach((path) => {
       void this._refreshDirectory({ isForced: false, path, state })
     })
     this._ensureInotify({ hostId, state })
+    this._scheduleDirectoryPoll({ hostId, state })
+  }
+
+  protected _takeMissingBaselines(params: { state: HostWatchState }): void {
+    const { state } = params
+    if (!this._isDirectoryPollWanted({ state }) || state.directoryWatch === null) {
+      return
+    }
+    state.directoryWatch
+      .getPaths()
+      .filter((path) => {
+        return !state.lastMtimeByPath.has(path)
+      })
+      .forEach((path) => {
+        void this._refreshDirectory({ isForced: false, path, state })
+      })
+  }
+
+  protected _rearmDirectoryTimer(params: { hostId: string; state: HostWatchState }): void {
+    const { hostId, state } = params
+    if (state.dirTimerId === undefined) {
+      return
+    }
     this._scheduleDirectoryPoll({ hostId, state })
   }
 
@@ -287,9 +437,12 @@ export class ChangeWatcherService {
     if (state.fileTimerId !== undefined) {
       clearTimeout(state.fileTimerId)
     }
-    state.fileTimerId = setTimeout(() => {
-      this._onFilePollTimer({ hostId })
-    }, constant.changeWatcher.filePollIntervalMs)
+    state.fileTimerId = setTimeout(
+      () => {
+        this._onFilePollTimer({ hostId })
+      },
+      this._resolvePollIntervalMs({ baseIntervalMs: constant.changeWatcher.filePollIntervalMs }),
+    )
   }
 
   protected _scheduleDirectoryPoll(params: { hostId: string; state: HostWatchState }): void {
@@ -299,7 +452,7 @@ export class ChangeWatcherService {
     }
     state.dirTimerId = setTimeout(() => {
       this._onDirectoryPollTimer({ hostId })
-    }, constant.changeWatcher.directoryPollIntervalMs)
+    }, this._resolveDirectoryPollIntervalMs({ state }))
   }
 
   protected _clearFileTimer(params: { state: HostWatchState }): void {
@@ -338,6 +491,9 @@ export class ChangeWatcherService {
     watch: FileWatchState
   }): Promise<void> {
     const { path, state, watch } = params
+    if (state.isTransportClosed) {
+      return
+    }
     const isPollingActive = treeReconcileUtil.isPollingActive({
       isAppForegrounded: this._isAppForegrounded,
       isScreenFocused: watch.isFocused(),
@@ -367,19 +523,26 @@ export class ChangeWatcherService {
     if (directoryWatch === null) {
       return
     }
+    const isBaseline = !state.lastMtimeByPath.has(path)
+    const pendingBaselinePaths = state.pendingBaselinePaths
+    if (isBaseline && !isForced && pendingBaselinePaths.has(path)) {
+      return
+    }
+    if (isBaseline) {
+      pendingBaselinePaths.add(path)
+    }
     try {
       const dirStat = await state.transport.stat({ path })
-      const knownMtime = state.lastMtimeByPath.get(path)
-      if (knownMtime === undefined) {
-        state.lastMtimeByPath.set(path, dirStat.modifiedAtSeconds)
-        state.lastChildrenByPath.set(path, await this._treeService.listDirectory({ path, transport: state.transport }))
-
+      if (!isForced && state.lastMtimeByPath.get(path) === dirStat.modifiedAtSeconds) {
         return
       }
-      if (!isForced && knownMtime === dirStat.modifiedAtSeconds) {
-        return
-      }
+      const ticket = (state.listingTicketByPath.get(path) ?? 0) + 1
+      state.listingTicketByPath.set(path, ticket)
       const children = await this._treeService.listDirectory({ path, transport: state.transport })
+      if (state.directoryWatch !== directoryWatch || (state.lastDeliveredTicketByPath.get(path) ?? 0) > ticket) {
+        return
+      }
+      state.lastDeliveredTicketByPath.set(path, ticket)
       const before = state.lastChildrenByPath.get(path) ?? []
       const reconcile = treeReconcileUtil.reconcileChildren({ after: children, before })
       state.lastMtimeByPath.set(path, dirStat.modifiedAtSeconds)
@@ -393,6 +556,8 @@ export class ChangeWatcherService {
       })
     } catch {
       return undefined
+    } finally {
+      pendingBaselinePaths.delete(path)
     }
   }
 
@@ -412,13 +577,14 @@ export class ChangeWatcherService {
       })
   }
 
-  protected _ensureInotify(params: { hostId: string; state: HostWatchState }): void {
-    const { hostId, state } = params
-    if (!state.isInotifyCapable || state.directoryWatch === null) {
+  protected _ensureInotify(params: { attempt?: number; hostId: string; state: HostWatchState }): void {
+    const { attempt, hostId, state } = params
+    if (!state.isInotifyCapable || !this._isDirectoryPollWanted({ state }) || state.directoryWatch === null) {
       return
     }
     const currentPaths = state.directoryWatch.getPaths()
     const inotify = state.inotify
+    let startAttempt = attempt
     if (inotify !== null) {
       const isSameSet =
         currentPaths.length === inotify.watchedPaths.length &&
@@ -428,43 +594,66 @@ export class ChangeWatcherService {
       if (isSameSet) {
         return
       }
+      startAttempt = this._resolveCarriedAttempt({ inotify })
       this._stopInotify({ state })
     }
     if (currentPaths.length === 0) {
       return
     }
-    this._startInotify({ hostId, paths: currentPaths, state })
+    this._startInotify({ attempt: startAttempt, hostId, paths: currentPaths, state })
   }
 
-  protected _startInotify(params: { hostId: string; paths: string[]; state: HostWatchState }): void {
-    const { hostId, paths, state } = params
+  protected _resolveCarriedAttempt(params: { inotify: InotifyWatchState }): number {
+    const { inotify } = params
+    if (inotify.retryTimerId === undefined && this._isHealthyRun({ inotify })) {
+      return 0
+    }
+
+    return inotify.attempt
+  }
+
+  protected _isHealthyRun(params: { inotify: InotifyWatchState }): boolean {
+    const { inotify } = params
+
+    return Date.now() - inotify.startedAtMs >= constant.changeWatcher.inotifyHealthyRunMs
+  }
+
+  protected _startInotify(params: { attempt?: number; hostId: string; paths: string[]; state: HostWatchState }): void {
+    const { attempt = 0, hostId, paths, state } = params
     const inotify: InotifyWatchState = {
-      attempt: 0,
+      attempt,
       cancel: () => {
         return undefined
       },
       pendingTail: [],
       retryTimerId: undefined,
+      startedAtMs: Date.now(),
       watchedPaths: paths,
     }
     state.inotify = inotify
-    const handle = state.transport.exec({
-      command: this.buildInotifyCommand({ paths }),
-      onStderrChunk: () => {
-        return undefined
-      },
-      onStdoutChunk: (chunk: Buffer) => {
-        this._onInotifyChunk({ chunk, hostId, inotify, state })
-      },
-    })
-    inotify.cancel = handle.cancel
-    void handle.result
-      .then(() => {
-        this._onInotifyClosed({ hostId, inotify, state })
+    this._rearmDirectoryTimer({ hostId, state })
+    try {
+      const handle = state.transport.exec({
+        command: this.buildInotifyCommand({ paths }),
+        onStderrChunk: () => {
+          return undefined
+        },
+        onStdoutChunk: (chunk: Buffer) => {
+          this._onInotifyChunk({ chunk, hostId, inotify, state })
+        },
       })
-      .catch(() => {
-        this._onInotifyClosed({ hostId, inotify, state })
-      })
+      inotify.cancel = handle.cancel
+      void handle.result
+        .then(() => {
+          this._onInotifyClosed({ hostId, inotify, state })
+        })
+        .catch(() => {
+          this._onInotifyClosed({ hostId, inotify, state })
+        })
+    } catch {
+      state.inotify = null
+      this._rearmDirectoryTimer({ hostId, state })
+    }
   }
 
   protected _stopInotify(params: { state: HostWatchState }): void {
@@ -487,6 +676,9 @@ export class ChangeWatcherService {
       return
     }
     this._flushInotifyTail({ hostId, inotify, state })
+    if (this._isHealthyRun({ inotify })) {
+      inotify.attempt = 0
+    }
     inotify.attempt += 1
     inotify.retryTimerId = setTimeout(
       () => {
@@ -495,10 +687,14 @@ export class ChangeWatcherService {
           return
         }
         state.inotify = null
-        this._ensureInotify({ hostId, state })
+        this._ensureInotify({ attempt: inotify.attempt, hostId, state })
+        if (state.inotify !== null) {
+          this._pokeDirectoryPoll({ hostId })
+        }
       },
       backoffUtil.delayMs({ attempt: inotify.attempt }),
     )
+    this._rearmDirectoryTimer({ hostId, state })
   }
 
   protected _onInotifyChunk(params: {
@@ -624,6 +820,7 @@ export class ChangeWatcherService {
       return
     }
     this._stopHostActivity({ state })
+    state.isTransportClosed = true
   }
 
   protected _stopHostActivity(params: { state: HostWatchState }): void {

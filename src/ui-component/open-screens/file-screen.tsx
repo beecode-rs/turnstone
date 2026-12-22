@@ -1,14 +1,16 @@
-import { type JSX, useEffect, useMemo, useRef, useState } from 'react'
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { BinaryPreviewKindMapper } from '#src/business/enum/binary-preview-kind-mapper-enum'
 import { GitBranchService } from '#src/business/service/git-branch-service'
 import { RemoteExecService } from '#src/business/service/remote-exec-service'
+import { changeWatchUseCase } from '#src/business/use-case/change-watch-use-case'
 import { serverConnectUseCase } from '#src/business/use-case/server-connect-use-case'
 import { AppBottomBar } from '#src/ui-component/app-bottom-bar'
 import { type AppTopBarAction } from '#src/ui-component/app-top-bar'
 import { FileViewer, type FileViewerHandle } from '#src/ui-component/code-viewer/file-viewer'
 import { CollapsibleTopBar } from '#src/ui-component/collapsible-top-bar'
 import { useOpenScreens } from '#src/ui-component/open-screens/open-screens-context'
+import { usePersistedViewState } from '#src/ui-component/open-screens/view-state-context'
 import { binaryPreviewUtil } from '#src/util/binary-preview-util'
 import { languageUtil } from '#src/util/language-util'
 import { remotePathUtil } from '#src/util/remote-path-util'
@@ -25,11 +27,16 @@ export type FileScreenProps = {
 }
 
 export const FileScreen = (props: FileScreenProps): JSX.Element => {
-  const { diffActions } = props
+  const { diffActions, hostId, isActive } = props
   const { openDrawer } = useOpenScreens()
   const viewerRef = useRef<FileViewerHandle>(null)
+  const isActiveRef = useRef(isActive)
   const [branchName, setBranchName] = useState<string | null>(null)
-  const [isCodeViewForced, setIsCodeViewForced] = useState(false)
+  const [isCodeViewForced, setIsCodeViewForced] = usePersistedViewState({
+    defaultValue: false,
+    key: 'isCodeViewForced',
+    path: props.path,
+  })
   const fileName = useMemo(() => {
     return remotePathUtil.toParts({ path: props.path }).at(-1) ?? ''
   }, [props.path])
@@ -79,16 +86,28 @@ export const FileScreen = (props: FileScreenProps): JSX.Element => {
   }
 
   const handleShowCodeView = (): void => {
-    setIsCodeViewForced(true)
+    setIsCodeViewForced(() => {
+      return true
+    })
   }
 
   const handleShowVisualPreview = (): void => {
-    setIsCodeViewForced(false)
+    setIsCodeViewForced(() => {
+      return false
+    })
   }
 
-  const isViewerFocused = (): boolean => {
-    return props.isActive
-  }
+  useEffect(() => {
+    isActiveRef.current = isActive
+    if (!isActive) {
+      return
+    }
+    changeWatchUseCase.notifyFileFocus({ hostId })
+  }, [hostId, isActive])
+
+  const isViewerFocused = useCallback((): boolean => {
+    return isActiveRef.current
+  }, [])
 
   const topBarActions = useMemo(() => {
     const reloadAction = { icon: 'refresh', key: 'reload', onPress: handleReloadFile, tip: 'Reload file' }

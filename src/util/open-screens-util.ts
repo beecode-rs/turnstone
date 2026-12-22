@@ -94,6 +94,23 @@ export const openScreensUtil = {
     return OpenFileKindMapper.FILE
   },
 
+  resolveLivePaths(params: {
+    activeFilePath: string | null
+    maxLiveCount: number
+    openFilePaths: string[]
+    recentPaths: string[]
+  }): string[] {
+    const { activeFilePath, maxLiveCount, openFilePaths, recentPaths } = params
+    const activePaths = activeFilePath === null ? [] : [activeFilePath]
+    const candidatePaths = [...activePaths, ...[...recentPaths].reverse()]
+
+    return candidatePaths
+      .filter((candidatePath, index) => {
+        return openFilePaths.includes(candidatePath) && candidatePaths.indexOf(candidatePath) === index
+      })
+      .slice(0, maxLiveCount)
+  },
+
   restoreFiles(params: { projectId?: string; record?: StoredOpenScreensRecord }): OpenScreensState {
     const { projectId, record } = params
     if (!record || record.projectId !== projectId) {
@@ -115,5 +132,23 @@ export const openScreensUtil = {
       openFilePaths: state.openFilePaths,
       projectId,
     }
+  },
+
+  touchRecentPaths(params: { openFilePaths: string[]; path: string | null; recentPaths: string[] }): string[] {
+    const { openFilePaths, path, recentPaths } = params
+    const keptPaths = recentPaths.filter((recentPath) => {
+      return recentPath !== path && openFilePaths.includes(recentPath)
+    })
+    const touchedPaths = path !== null && openFilePaths.includes(path) ? [...keptPaths, path] : keptPaths
+    const isUnchanged =
+      touchedPaths.length === recentPaths.length &&
+      touchedPaths.every((touchedPath, index) => {
+        return touchedPath === recentPaths[index]
+      })
+    if (isUnchanged) {
+      return recentPaths
+    }
+
+    return touchedPaths
   },
 }

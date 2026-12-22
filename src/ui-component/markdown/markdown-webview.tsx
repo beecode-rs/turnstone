@@ -7,6 +7,7 @@ import { type MarkdownViewerMessageIn } from '#src/business/model/markdown-viewe
 import { MarkdownImageRequest } from '#src/ui-component/markdown/markdown-image-request'
 import { MarkdownPlantumlSource } from '#src/ui-component/markdown/markdown-plantuml-source'
 import { useMarkdownViewer } from '#src/ui-component/markdown/use-markdown-viewer'
+import { useWebviewScrollOffset } from '#src/ui-component/open-screens/scroll-offset-context'
 import { useThemePreference } from '#src/ui-component/theme/theme-context'
 import { markdownViewerMessageUtil } from '#src/util/markdown-viewer-message-util'
 
@@ -31,13 +32,17 @@ export const MarkdownWebview = (props: MarkdownWebviewProps): JSX.Element => {
     )
   }, [])
 
+  const { initialOffset, writeOffset } = useWebviewScrollOffset({ path: markdownPath })
+
   const viewer = useMarkdownViewer({
     footerText,
+    initialScrollOffset: initialOffset,
     markdown,
     markdownPath,
     onCodeBlockPress,
     onOpenFile,
     onPullDown,
+    onScrollOffset: writeOffset,
     sendMessage,
   })
 

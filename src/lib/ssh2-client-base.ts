@@ -107,7 +107,7 @@ export class Ssh2ClientBase implements SshTransport {
       cancel: () => {
         state.isCancelled = true
         if (state.channel) {
-          state.channel.close()
+          this._terminateChannel(state.channel)
         }
       },
       result,
@@ -198,15 +198,18 @@ export class Ssh2ClientBase implements SshTransport {
       }
       const onReady = (): void => {
         removeListeners()
+        this._detachSocketProbe()
         resolve()
       }
       const onError = (err: Error): void => {
         removeListeners()
+        this._detachSocketProbe()
         reject(err)
       }
       const onClosed = (): void => {
         removeListeners()
         reject(new Error(`${constant.ssh.connectClosedMessage} (${this._toHandshakeFailureDetail({ connection })})`))
+        this._detachSocketProbe()
       }
       this._client.once('ready', onReady)
       this._client.once('error', onError)
@@ -217,6 +220,11 @@ export class Ssh2ClientBase implements SshTransport {
       })
       this._client.connect(this._toConnectConfig(connection))
     })
+  }
+
+  protected _detachSocketProbe(): void {
+    this._socketProbe?.detach()
+    this._socketProbe = null
   }
 
   protected _toHandshakeFailureDetail(params: { connection: SshTransportParams }): string {
@@ -237,7 +245,7 @@ export class Ssh2ClientBase implements SshTransport {
       host: connection.host,
       hostVerifier: this._hostVerifier,
       keepaliveCountMax: constant.ssh.keepaliveCountMax,
-      keepaliveInterval: constant.ssh.keepaliveIntervalMs,
+      keepaliveInterval: connection.keepaliveIntervalMs ?? constant.ssh.keepaliveIntervalMs,
       passphrase: connection.passphrase,
       password: connection.password,
       port: connection.port,
@@ -263,7 +271,7 @@ export class Ssh2ClientBase implements SshTransport {
     return new Promise<SshExecResult>((resolve) => {
       state.channel = channel
       if (state.isCancelled) {
-        channel.close()
+        this._terminateChannel(channel)
       }
       channel.on('data', (chunk: Buffer) => {
         onStdoutChunk(chunk)
@@ -279,6 +287,15 @@ export class Ssh2ClientBase implements SshTransport {
         resolve({ exitCode: state.exitCode, isCancelled: state.isCancelled, signal: state.signal })
       })
     })
+  }
+
+  protected _terminateChannel(channel: ClientChannel): void {
+    try {
+      channel.signal('TERM')
+    } catch (err) {
+      new Ssh2Debug().logClientError({ error: err as Error })
+    }
+    channel.close()
   }
 
   protected _getSftpSession(): Promise<SFTPWrapper> {

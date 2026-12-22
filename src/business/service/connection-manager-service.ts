@@ -1,14 +1,17 @@
 import { AppState, type AppStateStatus, type NativeEventSubscription } from 'react-native'
 
+import { ConnectionResumeOutcomeMapper } from '#src/business/enum/connection-resume-outcome-mapper-enum'
 import { ConnectionStatusMapper } from '#src/business/enum/connection-status-mapper-enum'
 import { HostAuthMethodMapper } from '#src/business/enum/host-auth-method-mapper-enum'
 import { type HostConfig } from '#src/business/model/host-config'
 import { type SshHostKeyVerifier, type SshTransport, type SshTransportParams } from '#src/business/model/ssh-transport'
 import { type DeviceKeyService } from '#src/business/service/device-key-service'
 import { type HostKeyService } from '#src/business/service/host-key-service'
+import { type LowPowerModeService } from '#src/business/service/low-power-mode-service'
 import { type HostConfigDal } from '#src/dal/mmkv/host-config-dal'
 import { type CredentialDal, type StoredCredentials } from '#src/dal/secure-store/credential-dal'
 import { backoffUtil } from '#src/util/backoff-util'
+import { constant } from '#src/util/constant'
 
 export type TransportFactory = (params: { hostId: string; hostVerifier: SshHostKeyVerifier }) => SshTransport
 
@@ -19,11 +22,14 @@ export type ConnectionReconnectEvent = {
 
 export type ConnectionReconnectListener = (event: ConnectionReconnectEvent) => void
 
+export type ConnectionResumeEvent = { hostId: string; outcome: ConnectionResumeOutcomeMapper }
+
 export type ConnectionManagerServiceParams = {
   credentialDal: CredentialDal
   deviceKeyService: DeviceKeyService
   hostConfigDal: HostConfigDal
   hostKeyService: HostKeyService
+  lowPowerMode: LowPowerModeService
   transportFactory: TransportFactory
 }
 
@@ -43,12 +49,16 @@ export class ConnectionManagerService {
   protected readonly _appStateSubscription: NativeEventSubscription
   protected readonly _connections: Map<string, HostConnection>
   protected readonly _params: ConnectionManagerServiceParams
+  protected readonly _pendingProbes: Map<SshTransport, Promise<void>>
   protected readonly _reconnectListeners: Set<ConnectionReconnectListener>
+  protected readonly _resumeListeners: Set<(event: ConnectionResumeEvent) => void>
 
   constructor(params: ConnectionManagerServiceParams) {
     this._params = params
     this._connections = new Map()
+    this._pendingProbes = new Map()
     this._reconnectListeners = new Set()
+    this._resumeListeners = new Set()
     this._appStateSubscription = AppState.addEventListener('change', (nextAppState: AppStateStatus) => {
       this._onAppStateChange(nextAppState)
     })
@@ -92,6 +102,14 @@ export class ConnectionManagerService {
     }
   }
 
+  subscribeToResume(listener: (event: ConnectionResumeEvent) => void): () => void {
+    this._resumeListeners.add(listener)
+
+    return () => {
+      this._resumeListeners.delete(listener)
+    }
+  }
+
   disconnectAll(): void {
     const hostIds = [...this._connections.keys()]
     hostIds.forEach((hostId) => {
@@ -108,7 +126,7 @@ export class ConnectionManagerService {
     const entries = [...this._connections.values()]
     await Promise.all(
       entries.map((entry) => {
-        return this._probeConnection({ entry })
+        return this._resumeConnection({ entry })
       }),
     )
   }
@@ -118,6 +136,18 @@ export class ConnectionManagerService {
       return
     }
     void this.handleAppActive()
+  }
+
+  protected _resumeConnection(params: { entry: HostConnection }): Promise<void> {
+    const { entry } = params
+    if (entry.status === ConnectionStatusMapper.RECONNECTING) {
+      this._clearReconnectTimer({ entry })
+      this._attachTransportReady({ entry })
+
+      return Promise.resolve()
+    }
+
+    return this._probeConnection({ entry })
   }
 
   protected _startConnection(params: { hostId: string }): Promise<SshTransport> {
@@ -161,22 +191,25 @@ export class ConnectionManagerService {
     if (this._isConnectionCancelled(entry)) {
       throw new Error('Connection attempt was cancelled')
     }
-    const config = this._params.hostConfigDal.findById({ id: entry.hostId })
+    const config = this._findHostConfig({ entry })
     if (!config) {
       this._connections.delete(entry.hostId)
       throw new Error(`No host config found for host ${entry.hostId}`)
     }
-    const credentials = await this._resolveCredentials({ config, hostId: entry.hostId })
+    const credentials = await this._resolveCredentials({ config, hostId: entry.hostId }).catch((err: unknown) => {
+      this._onConnectionAttemptFailed({ entry })
+      throw err
+    })
     if (!this._hasAuthSecret({ config, credentials })) {
       this._connections.delete(entry.hostId)
       throw new Error(`No stored credential for host ${entry.hostId}`)
     }
-    const transport = this._params.transportFactory({
-      hostId: entry.hostId,
-      hostVerifier: this._params.hostKeyService.createVerifier({ hostId: entry.hostId }),
-    })
+    const keepaliveIntervalMs = await this._resolveKeepaliveIntervalMs()
+    const transport = this._createTransport({ entry })
     try {
-      await transport.connect({ connection: this._toTransportParams({ config, credentials }) })
+      await transport.connect({
+        connection: { ...this._toTransportParams({ config, credentials }), keepaliveIntervalMs },
+      })
     } catch (err) {
       const mismatchError = this._params.hostKeyService.takeMismatchError({ hostId: entry.hostId })
       if (mismatchError) {
@@ -193,6 +226,38 @@ export class ConnectionManagerService {
     this._onTransportReady({ entry, transport })
 
     return transport
+  }
+
+  protected _createTransport(params: { entry: HostConnection }): SshTransport {
+    const { entry } = params
+    try {
+      return this._params.transportFactory({
+        hostId: entry.hostId,
+        hostVerifier: this._params.hostKeyService.createVerifier({ hostId: entry.hostId }),
+      })
+    } catch (err) {
+      this._onConnectionAttemptFailed({ entry })
+      throw err
+    }
+  }
+
+  protected _findHostConfig(params: { entry: HostConnection }): HostConfig | null {
+    const { entry } = params
+    try {
+      return this._params.hostConfigDal.findById({ id: entry.hostId })
+    } catch (err) {
+      this._onConnectionAttemptFailed({ entry })
+      throw err
+    }
+  }
+
+  protected async _resolveKeepaliveIntervalMs(): Promise<number | undefined> {
+    const isLowPowerMode = await this._params.lowPowerMode.refresh()
+    if (!isLowPowerMode) {
+      return undefined
+    }
+
+    return constant.lowPowerMode.keepaliveIntervalMs
   }
 
   protected _isConnectionCancelled(entry: HostConnection): boolean {
@@ -238,15 +303,61 @@ export class ConnectionManagerService {
     if (!transport) {
       return Promise.resolve()
     }
-
-    return transport
-      .stat({ path: '/' })
+    const pendingProbe = this._pendingProbes.get(transport)
+    if (pendingProbe) {
+      return pendingProbe
+    }
+    const probe = this._statWithTimeout({ transport })
       .then(() => {
-        return undefined
+        return ConnectionResumeOutcomeMapper.ALIVE
       })
       .catch(() => {
         this._onProbeFailed({ entry, transport })
+
+        return ConnectionResumeOutcomeMapper.LOST
       })
+      .finally(() => {
+        this._pendingProbes.delete(transport)
+      })
+      .then((outcome) => {
+        this._emitResume({ entry, outcome })
+      })
+    this._pendingProbes.set(transport, probe)
+
+    return probe
+  }
+
+  protected _statWithTimeout(params: { transport: SshTransport }): Promise<void> {
+    const { transport } = params
+
+    return new Promise<void>((resolve, reject) => {
+      const timerId = setTimeout(() => {
+        reject(new Error('Resume probe timed out'))
+      }, constant.ssh.resumeProbeTimeoutMs)
+      void transport
+        .stat({ path: '/' })
+        .then(() => {
+          resolve()
+        })
+        .catch(reject)
+        .finally(() => {
+          clearTimeout(timerId)
+        })
+    })
+  }
+
+  protected _emitResume(params: { entry: HostConnection; outcome: ConnectionResumeOutcomeMapper }): void {
+    const { entry, outcome } = params
+    if (entry.isDisconnectRequested) {
+      return
+    }
+    const { hostId } = entry
+    if (this._connections.get(hostId) !== entry) {
+      return
+    }
+    Array.from(this._resumeListeners).forEach((listener) => {
+      listener({ hostId, outcome })
+    })
   }
 
   protected _onProbeFailed(params: { entry: HostConnection; transport: SshTransport }): void {
@@ -254,6 +365,10 @@ export class ConnectionManagerService {
     if (entry.transport !== transport) {
       return
     }
+    if (entry.isDisconnectRequested) {
+      return
+    }
+    transport.disconnect()
     entry.transport = undefined
     entry.reconnectAttempt = 0
     this._onConnectionLost({ entry })
@@ -280,18 +395,25 @@ export class ConnectionManagerService {
     this._clearReconnectTimer({ entry })
     entry.status = ConnectionStatusMapper.RECONNECTING
     entry.transport = undefined
-    const timerId = setTimeout(
-      () => {
-        this._onReconnectTimer({ entry })
-      },
-      backoffUtil.delayMs({ attempt: delayAttempt }),
-    )
+    const delayMs = backoffUtil.jitterDelayMs({
+      delayMs: backoffUtil.delayMs({ attempt: delayAttempt }),
+      randomFraction: Math.random(),
+    })
+    const timerId = setTimeout(() => {
+      this._onReconnectTimer({ entry })
+    }, delayMs)
     entry.reconnectTimerId = timerId
   }
 
   protected _onReconnectTimer(params: { entry: HostConnection }): void {
     const { entry } = params
     entry.reconnectTimerId = undefined
+    if (entry.status !== ConnectionStatusMapper.RECONNECTING) {
+      return
+    }
+    if (AppState.currentState !== 'active') {
+      return
+    }
     this._attachTransportReady({ entry })
   }
 

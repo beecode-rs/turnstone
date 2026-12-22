@@ -83,6 +83,7 @@ export const TreeController = (): JSX.Element => {
   }, [host, project])
   const navigation = useNavigation()
   const isRouteFocusedRef = useRef(false)
+  const activeFilePathRef = useRef(activeFilePath)
 
   const rows = useMemo(() => {
     return treeBrowseUseCase.buildRows({
@@ -115,16 +116,30 @@ export const TreeController = (): JSX.Element => {
     expandedPathsRef.current = expandedPaths
   }, [expandedPaths])
 
+  useEffect(() => {
+    changeWatchUseCase.notifyDirectoryPathsChanged({ hostId: host })
+  }, [host, rows])
+
+  useEffect(() => {
+    activeFilePathRef.current = activeFilePath
+    changeWatchUseCase.notifyDirectoryFocus({
+      hostId: host,
+      isFocused: isRouteFocusedRef.current && activeFilePath === null,
+    })
+  }, [activeFilePath, host])
+
   useFocusEffect(
     useCallback(() => {
       isRouteFocusedRef.current = true
+      changeWatchUseCase.notifyDirectoryFocus({ hostId: host, isFocused: true })
       setIsActiveRoute(true)
 
       return () => {
         isRouteFocusedRef.current = false
+        changeWatchUseCase.notifyDirectoryFocus({ hostId: host, isFocused: false })
         setIsActiveRoute(false)
       }
-    }, []),
+    }, [host]),
   )
 
   useEffect(() => {
@@ -387,6 +402,9 @@ export const TreeController = (): JSX.Element => {
         unsubscribeWatch.current = changeWatchUseCase.watchDirectories({
           getPaths: resolveWatchedDirectoryPaths,
           hostId: host,
+          isFocused: () => {
+            return isRouteFocusedRef.current && activeFilePathRef.current === null
+          },
           onReconcile: (change) => {
             setChildrenByPath((previous) => {
               return { ...previous, [change.path]: change.children }

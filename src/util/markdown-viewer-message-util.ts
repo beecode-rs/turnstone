@@ -47,6 +47,13 @@ export const markdownViewerMessageUtil = {
       case 'pull-down': {
         return { type: 'pull-down' }
       }
+      case 'scroll-offset': {
+        if (typeof fields.offset !== 'number' || !Number.isFinite(fields.offset) || fields.offset < 0) {
+          return undefined
+        }
+
+        return { offset: fields.offset, type: 'scroll-offset' }
+      }
       case 'selection-change': {
         if (typeof fields.isActive !== 'boolean') {
           return undefined

@@ -8,6 +8,7 @@ import { AppBottomBar } from '#src/ui-component/app-bottom-bar'
 import { type AppTopBarAction } from '#src/ui-component/app-top-bar'
 import { CollapsibleTopBar } from '#src/ui-component/collapsible-top-bar'
 import { useOpenScreens } from '#src/ui-component/open-screens/open-screens-context'
+import { usePersistedViewState } from '#src/ui-component/open-screens/view-state-context'
 import { PlantumlView } from '#src/ui-component/plantuml/plantuml-view'
 import { remotePathUtil } from '#src/util/remote-path-util'
 
@@ -40,7 +41,11 @@ export type PlantumlScreenProps = {
 export const PlantumlScreen = (props: PlantumlScreenProps): JSX.Element => {
   const { diffActions } = props
   const { openDrawer } = useOpenScreens()
-  const [viewMode, setViewMode] = useState<ViewerModeMapper>(ViewerModeMapper.RENDERED)
+  const [viewMode, setViewMode] = usePersistedViewState<ViewerModeMapper>({
+    defaultValue: ViewerModeMapper.RENDERED,
+    key: 'viewMode',
+    path: props.path,
+  })
   const [branchName, setBranchName] = useState<string | null>(null)
   const [refreshToken, setRefreshToken] = useState(0)
   const fileName = useMemo(() => {

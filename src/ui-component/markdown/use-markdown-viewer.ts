@@ -40,11 +40,13 @@ type MarkdownRenderResult = {
 
 type UseMarkdownViewerParams = {
   footerText: string | null
+  initialScrollOffset?: number
   markdown: string
   markdownPath: string
   onCodeBlockPress: (block: MarkdownCodeBlock) => void
   onOpenFile: (params: { path: string }) => void
   onPullDown: () => void
+  onScrollOffset?: (params: { offset: number }) => void
   sendMessage: (message: MarkdownViewerMessageIn) => void
 }
 
@@ -103,7 +105,17 @@ const resolveIsCurrentGeneration = (params: { generation: number; imageId: strin
 }
 
 export const useMarkdownViewer = (params: UseMarkdownViewerParams): UseMarkdownViewerResult => {
-  const { footerText, markdown, markdownPath, onCodeBlockPress, onOpenFile, onPullDown, sendMessage } = params
+  const {
+    footerText,
+    initialScrollOffset = 0,
+    markdown,
+    markdownPath,
+    onCodeBlockPress,
+    onOpenFile,
+    onPullDown,
+    onScrollOffset,
+    sendMessage,
+  } = params
   const { effectiveScheme, navigationTheme } = useThemePreference()
   const { fontSize } = useFontSize()
   const { margin } = useViewMargin()
@@ -113,6 +125,7 @@ export const useMarkdownViewer = (params: UseMarkdownViewerParams): UseMarkdownV
   const [generation, setGeneration] = useState(0)
   const [isSelectionActive, setIsSelectionActive] = useState(false)
   const generationRef = useRef(0)
+  const pendingScrollOffsetRef = useRef(initialScrollOffset)
   const { colors } = navigationTheme
 
   const renderResult = useMemo(() => {
@@ -183,6 +196,10 @@ export const useMarkdownViewer = (params: UseMarkdownViewerParams): UseMarkdownV
     setImageRequests([])
     setIsSelectionActive(false)
     sendMessage({ footerText, generation: nextGeneration, html: renderResult.html, type: 'set-content' })
+    if (pendingScrollOffsetRef.current > 0) {
+      sendMessage({ offset: pendingScrollOffsetRef.current, type: 'set-scroll-offset' })
+      pendingScrollOffsetRef.current = 0
+    }
   }, [footerText, isViewerReady, renderResult, sendMessage])
 
   useEffect(() => {
@@ -268,6 +285,11 @@ export const useMarkdownViewer = (params: UseMarkdownViewerParams): UseMarkdownV
 
           return
         }
+        case 'scroll-offset': {
+          onScrollOffset?.({ offset: message.offset })
+
+          return
+        }
         case 'selection-change': {
           setIsSelectionActive(message.isActive)
 
@@ -275,7 +297,7 @@ export const useMarkdownViewer = (params: UseMarkdownViewerParams): UseMarkdownV
         }
       }
     },
-    [handleCodeBlockPress, handleImageRequest, handleLinkPress, onPullDown],
+    [handleCodeBlockPress, handleImageRequest, handleLinkPress, onPullDown, onScrollOffset],
   )
 
   const handleImageResolve = useCallback(

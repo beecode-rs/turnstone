@@ -28,3 +28,34 @@ methods:
       - params:
           - attempt: -3
         result: 1000
+      - params:
+          - attempt: 9
+        result: 30000
+      - params:
+          - attempt: 10
+        result: 120000
+      - params:
+          - attempt: 15
+        result: 120000
+  jitterDelayMs:
+    terms:
+      - params:
+          - delayMs: 1000
+            randomFraction: 0
+        result: 800
+      - params:
+          - delayMs: 1000
+            randomFraction: 0.5
+        result: 1000
+      - params:
+          - delayMs: 1000
+            randomFraction: 0.999
+        result: 1200
+      - params:
+          - delayMs: 30000
+            randomFraction: 0.25
+        result: 27000
+      - params:
+          - delayMs: 0
+            randomFraction: 0.5
+        result: 0

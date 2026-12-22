@@ -13,17 +13,36 @@ const remoteExecService = new RemoteExecService()
 
 const changeWatcherService = new ChangeWatcherService({
   capabilityProbe: new CapabilityProbeService({ remoteExec: remoteExecService }),
+  isLowPowerModeEnabled: () => {
+    return serverConnectUseCase.isLowPowerModeEnabled()
+  },
   treeService: new TreeService(),
 })
 
 serverConnectUseCase.subscribeToReconnect((event) => {
   changeWatcherService.updateTransport(event)
 })
+serverConnectUseCase.subscribeToResume((event) => {
+  changeWatcherService.handleResume(event)
+})
 
 export const changeWatchUseCase = {
+  notifyDirectoryFocus: (params: { hostId: string; isFocused: boolean }): void => {
+    changeWatcherService.notifyDirectoryFocus(params)
+  },
+
+  notifyDirectoryPathsChanged: (params: { hostId: string }): void => {
+    changeWatcherService.notifyDirectoryPathsChanged(params)
+  },
+
+  notifyFileFocus: (params: { hostId: string }): void => {
+    changeWatcherService.notifyFileFocus(params)
+  },
+
   watchDirectories: (params: {
     getPaths: () => string[]
     hostId: string
+    isFocused: () => boolean
     onReconcile: (change: ChangeWatcherDirectoryChange) => void
     transport: SshTransport
   }): (() => void) => {

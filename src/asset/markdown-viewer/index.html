@@ -378,6 +378,59 @@
               return renderMermaidBlock(pre, requestCount)
             })
           })
+          renderChain.then(scheduleScrollRestore)
+        }
+
+        var SCROLL_REPORT_INTERVAL_MS = 200
+        var pendingScrollOffset = null
+        var scrollReportTimer = null
+        var lastScrollReportAt = 0
+
+        var applyPendingScroll = function () {
+          try {
+            if (pendingScrollOffset === null) {
+              return
+            }
+            var scrollingElement = document.scrollingElement || document.documentElement
+            scrollingElement.scrollTop = pendingScrollOffset
+          } catch (error) {}
+        }
+
+        var scheduleScrollRestore = function () {
+          try {
+            if (pendingScrollOffset === null) {
+              return
+            }
+            window.requestAnimationFrame(function () {
+              window.requestAnimationFrame(applyPendingScroll)
+            })
+          } catch (error) {}
+        }
+
+        var dropPendingScroll = function () {
+          pendingScrollOffset = null
+        }
+
+        var reportScrollOffset = function () {
+          try {
+            lastScrollReportAt = Date.now()
+            if (pendingScrollOffset !== null || !window.innerHeight) {
+              return
+            }
+            postMessage({ offset: Math.round(resolveScrollTop()), type: 'scroll-offset' })
+          } catch (error) {}
+        }
+
+        var handleScroll = function () {
+          try {
+            window.clearTimeout(scrollReportTimer)
+            var waitMs = SCROLL_REPORT_INTERVAL_MS - (Date.now() - lastScrollReportAt)
+            if (waitMs <= 0) {
+              reportScrollOffset()
+              return
+            }
+            scrollReportTimer = window.setTimeout(reportScrollOffset, waitMs)
+          } catch (error) {}
         }
 
         var applyContent = function (message) {
@@ -393,6 +446,7 @@
           assignHeadingIds()
           imageRequests.forEach(postMessage)
           renderMermaidBlocks()
+          scheduleScrollRestore()
         }
 
         var applyImage = function (message) {
@@ -451,6 +505,11 @@
           }
           if (message.type === 'set-content') {
             applyContent(message)
+            return
+          }
+          if (message.type === 'set-scroll-offset') {
+            pendingScrollOffset = message.offset
+            scheduleScrollRestore()
             return
           }
           if (message.type === 'set-appearance') {
@@ -567,6 +626,12 @@
         document.addEventListener('touchend', handleTouchEnd, { passive: true })
         document.addEventListener('touchcancel', handleTouchEnd, { passive: true })
         document.addEventListener('click', handleClick)
+        document.addEventListener('touchstart', dropPendingScroll, { passive: true })
+        document.addEventListener('wheel', dropPendingScroll, { passive: true })
+        document.addEventListener('keydown', dropPendingScroll)
+        document.addEventListener('scroll', handleScroll, { passive: true })
+        document.addEventListener('load', scheduleScrollRestore, true)
+        window.addEventListener('load', scheduleScrollRestore)
         var isSelectionReported = false
         document.addEventListener('selectionchange', function () {
           var isActive = isSelectionActive()

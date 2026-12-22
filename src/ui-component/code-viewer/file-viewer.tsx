@@ -39,6 +39,7 @@ import { CutoutSafeArea } from '#src/ui-component/cutout-safe-area'
 import { IconPreview } from '#src/ui-component/file-preview/icon-preview'
 import { ImagePreview } from '#src/ui-component/file-preview/image-preview'
 import { type PdfViewerHandle, PdfViewerWebview } from '#src/ui-component/file-preview/pdf-viewer-webview'
+import { useScrollRestore } from '#src/ui-component/open-screens/scroll-offset-context'
 import { useThemePreference } from '#src/ui-component/theme/theme-context'
 import { binaryPreviewUtil } from '#src/util/binary-preview-util'
 import { constant } from '#src/util/constant'
@@ -122,10 +123,23 @@ export const FileViewer = forwardRef<FileViewerHandle, FileViewerProps>((props, 
   const isChunkInFlightRef = useRef(false)
   const scrollRef = useRef<ScrollViewInstance>(null)
   const scrollOffsetRef = useRef(0)
+  const { handleContentSizeChange, handleLayout, handleScrollBeginDrag, handleScrollOffset } = useScrollRestore({
+    loadMoreContent: () => {
+      return loadMoreForRestore()
+    },
+    path: props.path,
+    scrollRef,
+  })
+  const watchedChangeHandlerRef = useRef<() => void>(() => {
+    return undefined
+  })
   const viewerExtentRef = useRef({ loadedBytes: 0 })
+  const viewerHeightRef = useRef(0)
+  const restoreRequestHeightRef = useRef<number | null>(null)
   const reloadGuardRef = useRef({ isInFlight: false, isPending: false })
   const restoreAnchorRef = useRef<{ line: number | null }>({ line: null })
   const pdfStreamCancelRef = useRef<{ isCancelled: boolean } | null>(null)
+  const isUnmountedRef = useRef(false)
   const previewStateRef = useRef<FilePreviewState | null>(null)
   const [fileContent, setFileContent] = useState<FileContent | null>(null)
   const [initialText, setInitialText] = useState('')
@@ -233,6 +247,34 @@ export const FileViewer = forwardRef<FileViewerHandle, FileViewerProps>((props, 
     })
   }
 
+  const requestNextChunk = (params: { state: FileReadState }): void => {
+    isChunkInFlightRef.current = true
+    setIsLoadingMore(true)
+    void requestChunk({ state: params.state }).finally(() => {
+      isChunkInFlightRef.current = false
+      setIsLoadingMore(false)
+    })
+  }
+
+  const loadMoreForRestore = (): boolean => {
+    if (previewState !== null) {
+      return previewState.kind === 'pdf-stream' && previewState.loadedBytes < previewState.size
+    }
+    if (textContent === null) {
+      return false
+    }
+    if (isChunkInFlightRef.current || viewerHeightRef.current === restoreRequestHeightRef.current) {
+      return true
+    }
+    if (readState === null || textContent.isCapReached || isCapStopReached) {
+      return false
+    }
+    restoreRequestHeightRef.current = viewerHeightRef.current
+    requestNextChunk({ state: readState })
+
+    return true
+  }
+
   const loadNextChunkOnce = (): void => {
     if (isChunkInFlightRef.current || textContent === null || readState === null) {
       return
@@ -243,16 +285,12 @@ export const FileViewer = forwardRef<FileViewerHandle, FileViewerProps>((props, 
     if (textContent.loadedBytes >= EXPLICIT_LOAD_BYTES) {
       return
     }
-    isChunkInFlightRef.current = true
-    setIsLoadingMore(true)
-    void requestChunk({ state: readState }).finally(() => {
-      isChunkInFlightRef.current = false
-      setIsLoadingMore(false)
-    })
+    requestNextChunk({ state: readState })
   }
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
     scrollOffsetRef.current = event.nativeEvent.contentOffset.y
+    handleScrollOffset({ offset: event.nativeEvent.contentOffset.y })
     const distanceFromBottom =
       event.nativeEvent.contentSize.height -
       event.nativeEvent.layoutMeasurement.height -
@@ -387,6 +425,9 @@ export const FileViewer = forwardRef<FileViewerHandle, FileViewerProps>((props, 
     plan: ReadyPreviewPlan
     transport: SshTransport
   }): Promise<void> => {
+    if (isUnmountedRef.current) {
+      return Promise.resolve()
+    }
     if (pdfStreamCancelRef.current !== null) {
       pdfStreamCancelRef.current.isCancelled = true
     }
@@ -555,7 +596,8 @@ export const FileViewer = forwardRef<FileViewerHandle, FileViewerProps>((props, 
     }
   })
 
-  const handleContentHeight = (): void => {
+  const handleContentHeight = (height: number): void => {
+    viewerHeightRef.current = height
     const anchorLine = restoreAnchorRef.current.line
     if (anchorLine === null) {
       return
@@ -595,6 +637,7 @@ export const FileViewer = forwardRef<FileViewerHandle, FileViewerProps>((props, 
 
   useEffect(() => {
     const cancelState = { isCancelled: false }
+    isUnmountedRef.current = false
     setIsLoading(true)
     setIsCapStopReached(false)
     setFileContent(null)
@@ -605,6 +648,8 @@ export const FileViewer = forwardRef<FileViewerHandle, FileViewerProps>((props, 
     pdfPendingCommandsRef.current = []
     scrollOffsetRef.current = 0
     viewerExtentRef.current = { loadedBytes: 0 }
+    viewerHeightRef.current = 0
+    restoreRequestHeightRef.current = null
     restoreAnchorRef.current = { line: null }
     void serverConnectUseCase
       .getTransport({ hostId: props.hostId })
@@ -626,8 +671,16 @@ export const FileViewer = forwardRef<FileViewerHandle, FileViewerProps>((props, 
 
     return () => {
       cancelState.isCancelled = true
+      isUnmountedRef.current = true
+      if (pdfStreamCancelRef.current !== null) {
+        pdfStreamCancelRef.current.isCancelled = true
+      }
     }
   }, [binaryPreviewService, fileReadService, props.hostId, props.isCodeViewForced, props.path])
+
+  useEffect(() => {
+    watchedChangeHandlerRef.current = handleWatchedFileChange
+  })
 
   useEffect(() => {
     const unsubscribeWatch: { current: (() => void) | null } = { current: null }
@@ -642,7 +695,7 @@ export const FileViewer = forwardRef<FileViewerHandle, FileViewerProps>((props, 
           hostId: props.hostId,
           isFocused: props.isFocused,
           onChange: () => {
-            handleWatchedFileChange()
+            watchedChangeHandlerRef.current()
           },
           path: props.path,
           transport,
@@ -679,6 +732,9 @@ export const FileViewer = forwardRef<FileViewerHandle, FileViewerProps>((props, 
   return (
     <CutoutSafeArea style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <ScrollView
+        onContentSizeChange={handleContentSizeChange}
+        onLayout={handleLayout}
+        onScrollBeginDrag={handleScrollBeginDrag}
         onScroll={handleScroll}
         ref={scrollRef}
         refreshControl={

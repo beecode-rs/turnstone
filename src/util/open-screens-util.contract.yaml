@@ -132,6 +132,50 @@ methods:
       - params:
           - path: /srv/app/Makefile
         result: file
+  resolveLivePaths:
+    terms:
+      - params:
+          - activeFilePath: /srv/app/a.ts
+            maxLiveCount: 3
+            openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts', '/srv/app/c.ts']
+            recentPaths: []
+        result: ['/srv/app/a.ts']
+      - params:
+          - activeFilePath: /srv/app/c.ts
+            maxLiveCount: 3
+            openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts', '/srv/app/c.ts']
+            recentPaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+        result: ['/srv/app/c.ts', '/srv/app/b.ts', '/srv/app/a.ts']
+      - params:
+          - activeFilePath: /srv/app/d.ts
+            maxLiveCount: 3
+            openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts', '/srv/app/c.ts', '/srv/app/d.ts']
+            recentPaths: ['/srv/app/a.ts', '/srv/app/b.ts', '/srv/app/c.ts']
+        result: ['/srv/app/d.ts', '/srv/app/c.ts', '/srv/app/b.ts']
+      - params:
+          - activeFilePath: null
+            maxLiveCount: 3
+            openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts', '/srv/app/c.ts', '/srv/app/d.ts']
+            recentPaths: ['/srv/app/a.ts', '/srv/app/b.ts', '/srv/app/c.ts', '/srv/app/d.ts']
+        result: ['/srv/app/d.ts', '/srv/app/c.ts', '/srv/app/b.ts']
+      - params:
+          - activeFilePath: /srv/app/c.ts
+            maxLiveCount: 3
+            openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts', '/srv/app/c.ts']
+            recentPaths: ['/srv/app/a.ts', '/srv/app/closed.ts', '/srv/app/b.ts']
+        result: ['/srv/app/c.ts', '/srv/app/b.ts', '/srv/app/a.ts']
+      - params:
+          - activeFilePath: /srv/app/b.ts
+            maxLiveCount: 3
+            openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+            recentPaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+        result: ['/srv/app/b.ts', '/srv/app/a.ts']
+      - params:
+          - activeFilePath: /srv/app/b.ts
+            maxLiveCount: 1
+            openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+            recentPaths: ['/srv/app/a.ts']
+        result: ['/srv/app/b.ts']
   restoreFiles:
     terms:
       - params:
@@ -248,3 +292,35 @@ methods:
           activeFilePath: /srv/app/b.ts
           openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts']
           projectId: project-a
+  touchRecentPaths:
+    terms:
+      - params:
+          - openFilePaths: ['/srv/app/a.ts']
+            path: /srv/app/a.ts
+            recentPaths: []
+        result: ['/srv/app/a.ts']
+      - params:
+          - openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+            path: /srv/app/b.ts
+            recentPaths: ['/srv/app/a.ts']
+        result: ['/srv/app/a.ts', '/srv/app/b.ts']
+      - params:
+          - openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+            path: /srv/app/a.ts
+            recentPaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+        result: ['/srv/app/b.ts', '/srv/app/a.ts']
+      - params:
+          - openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+            path: /srv/app/b.ts
+            recentPaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+        result: ['/srv/app/a.ts', '/srv/app/b.ts']
+      - params:
+          - openFilePaths: ['/srv/app/a.ts']
+            path: null
+            recentPaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+        result: ['/srv/app/a.ts']
+      - params:
+          - openFilePaths: ['/srv/app/a.ts', '/srv/app/b.ts']
+            path: /srv/app/c.ts
+            recentPaths: ['/srv/app/a.ts']
+        result: ['/srv/app/a.ts']

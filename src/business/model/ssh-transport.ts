@@ -9,6 +9,7 @@ export type SshTransportParams = {
   password?: string
   privateKey?: string
   passphrase?: string
+  keepaliveIntervalMs?: number
 }
 
 export type SshExecResult = {

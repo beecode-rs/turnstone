@@ -15,7 +15,10 @@ export const constant = {
   backoff: {
     delayMs: {
       initial: 1000,
+      jitterRatio: 0.2,
       max: 30000,
+      prolongedAttemptThreshold: 10,
+      prolongedMax: 120000,
     },
   },
   binaryPreview: {
@@ -23,9 +26,11 @@ export const constant = {
     chunkBytes: 1572864,
   },
   changeWatcher: {
+    directoryPollInotifyIntervalMs: 120000,
     directoryPollIntervalMs: 20000,
     filePollIntervalMs: 5000,
     inotifyDirtyDebounceMs: 300,
+    inotifyHealthyRunMs: 60000,
   },
   credential: {
     keyKind: {
@@ -118,6 +123,11 @@ export const constant = {
   lineSplit: {
     lineFeedByte: 10,
   },
+  lowPowerMode: {
+    intervalMultiplier: 3,
+    keepaliveIntervalMs: 30000,
+    nativeModuleName: 'ExpoBattery',
+  },
   markdownFence: {
     blockIndexAttribute: 'data-block-index',
     coreRuleName: 'turnstone_fence_attributes',
@@ -135,6 +145,7 @@ export const constant = {
     markerRegex: /^\[([ xX])\](?:[ \t]*$|[ \t]+)/,
   },
   openScreens: {
+    maxLiveScreenCount: 3,
     storageKeyPrefix: 'open-screens/',
   },
   plantuml: {
@@ -196,6 +207,7 @@ export const constant = {
     relay: {
       url: 'ws://localhost:4022',
     },
+    resumeProbeTimeoutMs: 5000,
   },
   tree: {
     defaultPageSize: 200,

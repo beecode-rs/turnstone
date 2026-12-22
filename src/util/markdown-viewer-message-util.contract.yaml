@@ -73,6 +73,18 @@ methods:
           - fields: { type: pull-down }
         result: { type: pull-down }
       - params:
+          - fields: { offset: 0, type: scroll-offset }
+        result: { offset: 0, type: scroll-offset }
+      - params:
+          - fields: { offset: 240, type: scroll-offset }
+        result: { offset: 240, type: scroll-offset }
+      - params:
+          - fields: { offset: !!float .nan, type: scroll-offset }
+        result: !undefined
+      - params:
+          - fields: { offset: -1, type: scroll-offset }
+        result: !undefined
+      - params:
           - fields: { isActive: true, type: selection-change }
         result: { isActive: true, type: selection-change }
       - params:

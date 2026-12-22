@@ -5,6 +5,7 @@ import {
   type NativeSyntheticEvent,
   RefreshControl,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -22,6 +23,7 @@ import { useViewMargin } from '#src/ui-component/code-viewer/view-margin-context
 import { useWordWrap } from '#src/ui-component/code-viewer/word-wrap-context'
 import { CutoutSafeArea } from '#src/ui-component/cutout-safe-area'
 import { MarkdownWebview } from '#src/ui-component/markdown/markdown-webview'
+import { useScrollRestore } from '#src/ui-component/open-screens/scroll-offset-context'
 import { useThemePreference } from '#src/ui-component/theme/theme-context'
 import { type RemoteFileTextResult } from '#src/ui-component/use-remote-file-text'
 import { remotePathUtil } from '#src/util/remote-path-util'
@@ -69,6 +71,11 @@ export const MarkdownView = (props: MarkdownViewProps): JSX.Element => {
   const { colors } = navigationTheme
   const [isRefreshing, setIsRefreshing] = useState(false)
   const scrollOffsetRef = useRef(0)
+  const scrollRef = useRef<ScrollViewInstance>(null)
+  const { handleContentSizeChange, handleLayout, handleScrollBeginDrag, handleScrollOffset } = useScrollRestore({
+    path,
+    scrollRef,
+  })
   const { binarySize, isLoading, isTruncated, text } = file
 
   useEffect(() => {
@@ -91,6 +98,7 @@ export const MarkdownView = (props: MarkdownViewProps): JSX.Element => {
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
     scrollOffsetRef.current = event.nativeEvent.contentOffset.y
+    handleScrollOffset({ offset: event.nativeEvent.contentOffset.y })
   }
 
   const handlePullToRefresh = (): void => {
@@ -140,7 +148,11 @@ export const MarkdownView = (props: MarkdownViewProps): JSX.Element => {
     <CutoutSafeArea style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
+        onContentSizeChange={handleContentSizeChange}
+        onLayout={handleLayout}
+        onScrollBeginDrag={handleScrollBeginDrag}
         onScroll={handleScroll}
+        ref={scrollRef}
         refreshControl={
           <RefreshControl
             colors={[String(colors.primary)]}

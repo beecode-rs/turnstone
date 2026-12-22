@@ -5,6 +5,7 @@ import {
   type NativeSyntheticEvent,
   RefreshControl,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -21,6 +22,7 @@ import { useViewMargin } from '#src/ui-component/code-viewer/view-margin-context
 import { useWordWrap } from '#src/ui-component/code-viewer/word-wrap-context'
 import { CutoutSafeArea } from '#src/ui-component/cutout-safe-area'
 import { ImagePreview } from '#src/ui-component/file-preview/image-preview'
+import { useScrollRestore } from '#src/ui-component/open-screens/scroll-offset-context'
 import {
   type PlantumlDiagramResult,
   usePlantumlDiagramSource,
@@ -116,6 +118,11 @@ export const PlantumlView = (props: PlantumlViewProps): JSX.Element => {
   const [isDiagramZoomed, setIsDiagramZoomed] = useState(false)
   const [localRefreshToken, setLocalRefreshToken] = useState(0)
   const scrollOffsetRef = useRef(0)
+  const scrollRef = useRef<ScrollViewInstance>(null)
+  const { handleContentSizeChange, handleLayout, handleScrollBeginDrag, handleScrollOffset } = useScrollRestore({
+    path: props.path,
+    scrollRef,
+  })
   const { binarySize, isLoading, isTruncated, text } = useRemoteFileText({
     hostId: props.hostId,
     path: props.path,
@@ -148,6 +155,7 @@ export const PlantumlView = (props: PlantumlViewProps): JSX.Element => {
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
     scrollOffsetRef.current = event.nativeEvent.contentOffset.y
+    handleScrollOffset({ offset: event.nativeEvent.contentOffset.y })
   }
 
   const handlePullToRefresh = (): void => {
@@ -193,7 +201,11 @@ export const PlantumlView = (props: PlantumlViewProps): JSX.Element => {
     <CutoutSafeArea style={[styles.safeArea, { backgroundColor: colors.background }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
+        onContentSizeChange={handleContentSizeChange}
+        onLayout={handleLayout}
+        onScrollBeginDrag={handleScrollBeginDrag}
         onScroll={handleScroll}
+        ref={scrollRef}
         refreshControl={renderRefreshControl()}
         scrollEnabled={!isDiagramZoomed}
         scrollEventThrottle={200}

@@ -26,6 +26,11 @@ export type MarkdownViewerSetContentMessage = {
   type: 'set-content'
 }
 
+export type MarkdownViewerSetScrollOffsetMessage = {
+  offset: number
+  type: 'set-scroll-offset'
+}
+
 export type MarkdownViewerResolveImageMessage = {
   imageId: string
   source: string
@@ -48,6 +53,7 @@ export type MarkdownViewerMessageIn =
   | MarkdownViewerResolvePlantumlMessage
   | MarkdownViewerSetAppearanceMessage
   | MarkdownViewerSetContentMessage
+  | MarkdownViewerSetScrollOffsetMessage
 
 export type MarkdownViewerCodeBlockPressMessage = {
   blockIndex: number
@@ -69,6 +75,11 @@ export type MarkdownViewerPullDownMessage = {
   type: 'pull-down'
 }
 
+export type MarkdownViewerScrollOffsetMessage = {
+  offset: number
+  type: 'scroll-offset'
+}
+
 export type MarkdownViewerSelectionChangeMessage = {
   isActive: boolean
   type: 'selection-change'
@@ -79,4 +90,5 @@ export type MarkdownViewerMessageOut =
   | MarkdownViewerImageRequestMessage
   | MarkdownViewerLinkPressMessage
   | MarkdownViewerPullDownMessage
+  | MarkdownViewerScrollOffsetMessage
   | MarkdownViewerSelectionChangeMessage

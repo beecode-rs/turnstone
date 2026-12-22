@@ -46,3 +46,6 @@ example
 /android
 .tmp
 .history
+
+# orchestrator run plans
+.orchestrator/

@@ -1,7 +1,26 @@
 const { getDefaultConfig } = require('expo/metro-config')
+const crypto = require('crypto')
+const fs = require('fs')
 const path = require('path')
 
 const config = getDefaultConfig(__dirname)
+
+// Metro keys each cached file transform by project-relative path and file content, so projects that
+// share the machine-wide cache (`$TMPDIR/metro-cache`) reuse each other's transforms for any file
+// with the same relative path and the same bytes. That served this app a `react-native-worklets`
+// unpacker compiled by another project's older Babel plugin (a bare function declaration), and the
+// patched native loader threw "[Worklets] Unpacker did not evaluate to a function" at boot. Namespace
+// the cache by app name and lockfile, so transforms are shared only within this project at this
+// dependency set (a worklets upgrade with an unchanged source file gets a fresh transform too).
+const resolveCacheVersion = () => {
+  const lockfile = fs.readFileSync(path.resolve(__dirname, 'pnpm-lock.yaml'))
+  const appName = require('./package.json').name
+  const digest = crypto.createHash('sha1').update(`${appName}\n`).update(lockfile).digest('hex')
+
+  return `${appName}-${digest.slice(0, 12)}`
+}
+
+config.cacheVersion = resolveCacheVersion()
 
 config.resolver.assetExts = [...config.resolver.assetExts, 'css', 'html', 'txt']
 
