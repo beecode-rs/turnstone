@@ -4,7 +4,16 @@ on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      ios_runner:
+        description: Runner label for the iOS build job
+        type: choice
+        options:
+          - turnstone-mac
+          - macos-latest
+          - macos-26-intel
+        default: turnstone-mac
 
 permissions:
   contents: write
@@ -83,17 +92,32 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
+  # Runs on the Mac registered as a self-hosted runner (label turnstone-mac):
+  # no macOS arm64 queue, and a faster build than the 3-core hosted VM. Tag
+  # pushes carry no dispatch input, so the fallback is the label releases use;
+  # pick a hosted label in the ios_runner input when the Mac is offline.
+  # Only this tag / dispatch gated workflow may target that runner. Both need
+  # write access, unlike pull_request workflows on a public repo.
   build-ios:
     needs: quality
-    runs-on: macos-latest
+    runs-on: ${{ inputs.ios_runner || 'turnstone-mac' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
+      # the runner service inherits launchd's minimal PATH, while pod lives in
+      # Homebrew on the self-hosted Mac, and lacks the UTF-8 locale CocoaPods wants
+      - name: Set up Homebrew and locale
+        if: runner.environment == 'self-hosted'
+        run: |
+          echo /opt/homebrew/bin >> "$GITHUB_PATH"
+          echo "LANG=en_US.UTF-8" >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: pnpm
+          # the self-hosted Mac keeps its pnpm store between runs, so only
+          # hosted runners need the cache upload
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
       - run: pnpm install --frozen-lockfile
       - name: Assert tag matches app.json and package.json versions
         if: startsWith(github.ref, 'refs/tags/')
@@ -109,12 +133,15 @@ jobs:
       - run: pod install
         working-directory: ios
       - run: node scripts/patch-ios-build.mjs
+      # COMPILER_INDEX_STORE_ENABLE=NO skips IDE index generation, which a
+      # release build never consumes
       - name: Build unsigned release archive
         run: >
           xcodebuild -workspace ios/Turnstone.xcworkspace -scheme Turnstone
           -configuration Release -destination 'generic/platform=iOS' -derivedDataPath ios/build
           CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=
           CLANG_ENABLE_EXPLICIT_MODULES=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO
+          COMPILER_INDEX_STORE_ENABLE=NO
           build
       - name: Package unsigned IPA
         run: |
