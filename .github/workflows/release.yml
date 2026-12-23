@@ -10,10 +10,10 @@ on:
         description: Runner label for the iOS build job
         type: choice
         options:
-          - turnstone-mac
+          - beecode-mac
           - macos-latest
           - macos-26-intel
-        default: turnstone-mac
+        default: beecode-mac
 
 permissions:
   contents: write
@@ -92,7 +92,7 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
-  # Runs on the Mac registered as a self-hosted runner (label turnstone-mac):
+  # Runs on the Mac registered as a self-hosted runner (label beecode-mac):
   # no macOS arm64 queue, and a faster build than the 3-core hosted VM. Tag
   # pushes carry no dispatch input, so the fallback is the label releases use;
   # pick a hosted label in the ios_runner input when the Mac is offline.
@@ -100,7 +100,7 @@ jobs:
   # write access, unlike pull_request workflows on a public repo.
   build-ios:
     needs: quality
-    runs-on: ${{ inputs.ios_runner || 'turnstone-mac' }}
+    runs-on: ${{ inputs.ios_runner || 'beecode-mac' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
